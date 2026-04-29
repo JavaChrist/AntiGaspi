@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -10,7 +10,14 @@ import { useAuth } from '../contexts/AuthContext.jsx'
 
 export default function Signup() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { signUp } = useAuth()
+
+  const rawRedirect = searchParams.get('redirect')
+  const safeRedirect =
+    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+      ? rawRedirect
+      : null
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -30,7 +37,11 @@ export default function Signup() {
     try {
       await signUp(email, password)
       toast.success('Compte créé ! Vérifiez votre email pour confirmer.')
-      navigate('/login')
+      navigate(
+        safeRedirect
+          ? `/login?redirect=${encodeURIComponent(safeRedirect)}`
+          : '/login',
+      )
     } catch (err) {
       toast.error(err.message || 'Erreur lors de la création du compte')
     } finally {
@@ -94,7 +105,14 @@ export default function Signup() {
 
             <p className="text-center text-sm text-gray-600 dark:text-gray-400">
               Déjà inscrit ?{' '}
-              <Link to="/login" className="link">
+              <Link
+                to={
+                  safeRedirect
+                    ? `/login?redirect=${encodeURIComponent(safeRedirect)}`
+                    : '/login'
+                }
+                className="link"
+              >
                 Se connecter
               </Link>
             </p>

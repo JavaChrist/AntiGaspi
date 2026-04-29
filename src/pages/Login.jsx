@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { Lock } from 'lucide-react'
 import { toast } from 'sonner'
@@ -14,10 +14,18 @@ import { useAuth } from '../contexts/AuthContext.jsx'
  */
 export default function Login() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { signIn } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+
+  // Redirection après auth — uniquement vers des chemins internes
+  const rawRedirect = searchParams.get('redirect')
+  const redirectTo =
+    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+      ? rawRedirect
+      : '/'
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -25,7 +33,7 @@ export default function Login() {
     try {
       await signIn(email, password)
       toast.success('Connexion réussie')
-      navigate('/')
+      navigate(redirectTo, { replace: true })
     } catch (err) {
       toast.error(err.message || 'Identifiants incorrects')
     } finally {
@@ -89,7 +97,14 @@ export default function Login() {
 
             <p className="text-center text-sm text-gray-600 dark:text-gray-400">
               Pas encore de compte ?{' '}
-              <Link to="/signup" className="link">
+              <Link
+                to={
+                  rawRedirect
+                    ? `/signup?redirect=${encodeURIComponent(rawRedirect)}`
+                    : '/signup'
+                }
+                className="link"
+              >
                 Créer un compte
               </Link>
             </p>
