@@ -7,9 +7,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: 'auto',
       includeAssets: [
         'icones/favicon.ico',
         'icones/apple-touch-icon.png',
+        'icones/avatar-christian.png',
         'offline.html',
       ],
       manifest: {
@@ -31,6 +33,16 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
+        // Le nouveau SW prend le contrôle immédiatement (évite que le mobile
+        // reste bloqué sur une vieille version cachée après un déploiement)
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        // Pour un SPA React, toutes les navigations doivent renvoyer index.html
+        // (sinon React Router ne peut pas gérer les routes côté client).
+        // offline.html est utilisé uniquement quand index.html n'est pas en cache.
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/icones\//, /\.[a-zA-Z0-9]+$/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/,
@@ -41,8 +53,24 @@ export default defineConfig({
               expiration: { maxEntries: 50, maxAgeSeconds: 60 * 5 },
             },
           },
+          {
+            urlPattern: /^https:\/\/world\.openfoodfacts\.org\/.*/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'openfoodfacts-api',
+              networkTimeoutSeconds: 8,
+              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts',
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+            },
+          },
         ],
-        navigateFallback: '/offline.html',
       },
     }),
   ],
