@@ -16,6 +16,8 @@ import ShoppingList from './pages/ShoppingList.jsx'
 import Stats from './pages/Stats.jsx'
 import Household from './pages/Household.jsx'
 import InviteAccept from './pages/InviteAccept.jsx'
+import Premium from './pages/Premium.jsx'
+import PremiumSuccess from './pages/PremiumSuccess.jsx'
 import About from './pages/About.jsx'
 import Settings from './pages/Settings.jsx'
 import MentionsLegales from './pages/MentionsLegales.jsx'
@@ -37,6 +39,8 @@ export default function App() {
             <Route path="/stats" element={<Stats />} />
             <Route path="/household" element={<Household />} />
             <Route path="/invite/:token" element={<InviteAccept />} />
+            <Route path="/premium" element={<Premium />} />
+            <Route path="/premium/success" element={<PremiumSuccess />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/about" element={<About />} />

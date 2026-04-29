@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
-import { LogOut, User, Settings as SettingsIcon, ChefHat, ShoppingCart, BarChart3, Users } from 'lucide-react'
+import { LogOut, User, Settings as SettingsIcon, ChefHat, ShoppingCart, BarChart3, Users, Crown } from 'lucide-react'
 import ThemeToggle from '../ui/ThemeToggle.jsx'
 import Button from '../ui/Button.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
@@ -97,6 +97,19 @@ export default function Header() {
               Foyer
             </NavLink>
             <NavLink
+              to="/premium"
+              className={({ isActive }) =>
+                `px-4 py-2 rounded-xl font-medium transition inline-flex items-center gap-1.5 ${
+                  isActive
+                    ? 'text-brand-500'
+                    : 'text-amber-500 hover:text-amber-400'
+                }`
+              }
+            >
+              <Crown size={18} aria-hidden="true" />
+              Premium
+            </NavLink>
+            <NavLink
               to="/about"
               className={({ isActive }) =>
                 `px-4 py-2 rounded-xl font-medium transition ${
@@ -142,6 +155,13 @@ export default function Header() {
                 aria-label="Mon foyer"
               >
                 <Users size={20} />
+              </Link>
+              <Link
+                to="/premium"
+                className="md:hidden p-2 rounded-xl text-amber-500 hover:bg-light-hover dark:hover:bg-dark-hover hover:text-amber-400 transition"
+                aria-label="Premium"
+              >
+                <Crown size={20} />
               </Link>
             </>
           )}
