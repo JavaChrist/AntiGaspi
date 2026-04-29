@@ -1,6 +1,54 @@
 import { supabase } from '../lib/supabase.js'
 
 /**
+ * Extrait la liste des ingrédients d'une recette.
+ *
+ * Préfère `recipe.raw.ingredients` (présent uniquement pour les recettes
+ * fraîchement générées par Mistral, contient quantités complètes).
+ * Fallback : parse la section `## Ingrédients` du markdown.
+ *
+ * @param {object} recipe
+ * @returns {string[]}
+ */
+export function extractRecipeIngredients(recipe) {
+  if (!recipe) return []
+
+  const fromRaw = recipe.raw?.ingredients
+  if (Array.isArray(fromRaw) && fromRaw.length > 0) {
+    return fromRaw.filter((s) => typeof s === 'string' && s.trim().length > 0)
+  }
+
+  const md = recipe.content_md
+  if (typeof md !== 'string') return []
+
+  const lines = md.split('\n')
+  const ingredients = []
+  let inIngredientsSection = false
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim()
+    if (/^##\s+Ingr[ée]dients/i.test(line)) {
+      inIngredientsSection = true
+      continue
+    }
+    if (inIngredientsSection && /^##\s+/.test(line)) {
+      break // section suivante atteinte
+    }
+    if (inIngredientsSection) {
+      const m = /^[-*]\s+(.+)$/.exec(line)
+      if (m) ingredients.push(m[1].trim())
+    }
+  }
+
+  if (ingredients.length > 0) return ingredients
+
+  // Dernier fallback : ingredients_used (les noms simples du frigo cochés)
+  const used = recipe.ingredients_used
+  if (Array.isArray(used)) return used
+  return []
+}
+
+/**
  * Service AntiGaspi — recettes IA.
  *
  * - generateRecipe(...)  : invoque l'Edge Function generate-recipes (Mistral)

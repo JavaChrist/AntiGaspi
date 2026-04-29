@@ -12,6 +12,7 @@ import Signup from './pages/Signup.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import AddProduct from './pages/AddProduct.jsx'
 import Recipes from './pages/Recipes.jsx'
+import ShoppingList from './pages/ShoppingList.jsx'
 import About from './pages/About.jsx'
 import Settings from './pages/Settings.jsx'
 import MentionsLegales from './pages/MentionsLegales.jsx'
@@ -29,6 +30,7 @@ export default function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/add" element={<AddProduct />} />
             <Route path="/recipes" element={<Recipes />} />
+            <Route path="/shopping" element={<ShoppingList />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/about" element={<About />} />

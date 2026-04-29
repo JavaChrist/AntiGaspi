@@ -12,6 +12,7 @@ import {
   Plus,
   AlertTriangle,
   Crown,
+  ShoppingCart,
 } from 'lucide-react'
 
 import Button from '../components/ui/Button.jsx'
@@ -24,6 +25,8 @@ import GenerateRecipeForm from '../components/recipes/GenerateRecipeForm.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useFridge } from '../hooks/useFridge.js'
 import { useRecipes } from '../hooks/useRecipes.js'
+import { useShoppingList } from '../hooks/useShoppingList.js'
+import { extractRecipeIngredients } from '../services/recipes.js'
 import { cn } from '../lib/utils.js'
 
 function QuotaBadge({ quota }) {
@@ -135,6 +138,7 @@ export default function Recipes() {
     favorite,
     remove,
   } = useRecipes()
+  const { addItems: addShoppingItems } = useShoppingList()
 
   const [searchParams, setSearchParams] = useSearchParams()
   const autoOpen = searchParams.get('auto') === '1'
@@ -233,6 +237,34 @@ export default function Recipes() {
       await favorite(id, isFav)
     } catch (err) {
       toast.error('Impossible de mettre à jour les favoris', {
+        description: err?.message,
+      })
+    }
+  }
+
+  const handleAddToShoppingList = async (recipe) => {
+    const ingredients = extractRecipeIngredients(recipe)
+    if (ingredients.length === 0) {
+      toast.warning('Aucun ingrédient à ajouter')
+      return
+    }
+    try {
+      const inserted = await addShoppingItems(
+        ingredients.map((name) => ({ name })),
+      )
+      toast.success(
+        `${inserted.length} ingrédient${inserted.length > 1 ? 's ajoutés' : ' ajouté'} à la liste de courses`,
+        {
+          action: {
+            label: 'Voir la liste',
+            onClick: () => {
+              window.location.href = '/shopping'
+            },
+          },
+        },
+      )
+    } catch (err) {
+      toast.error("Impossible d'ajouter à la liste", {
         description: err?.message,
       })
     }
@@ -355,6 +387,13 @@ export default function Recipes() {
                       Sauvegardée
                     </span>
                   )}
+                  <Button
+                    variant="secondary"
+                    icon={ShoppingCart}
+                    onClick={() => handleAddToShoppingList(generated)}
+                  >
+                    Ajouter à la liste
+                  </Button>
                   <Button
                     variant="secondary"
                     icon={RotateCcw}
@@ -486,6 +525,13 @@ export default function Recipes() {
             showCreatedAt
             actions={
               <>
+                <Button
+                  variant="secondary"
+                  icon={ShoppingCart}
+                  onClick={() => handleAddToShoppingList(openedRecipe)}
+                >
+                  Ajouter à la liste
+                </Button>
                 <Button
                   variant="secondary"
                   icon={Star}
