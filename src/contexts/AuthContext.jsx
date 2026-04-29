@@ -9,22 +9,57 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Récupération session au démarrage
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      setUser(session?.user ?? null)
-      setLoading(false)
-    })
+    let mounted = true
 
-    // Écoute les changements d'auth
+    /**
+     * Récupération de la session au démarrage.
+     * Si le refresh token stocké est invalide ou expiré, Supabase
+     * renvoie une erreur 400. On nettoie alors silencieusement
+     * pour éviter de polluer la console à chaque chargement.
+     */
+    const initSession = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession()
+        if (error) {
+          // Refresh token invalide / expiré → signOut local pour purger le localStorage
+          if (import.meta.env.DEV) {
+            console.warn('[auth] session invalid, clearing local state:', error.message)
+          }
+          await supabase.auth.signOut().catch(() => {})
+          if (!mounted) return
+          setSession(null)
+          setUser(null)
+        } else {
+          if (!mounted) return
+          setSession(data.session)
+          setUser(data.session?.user ?? null)
+        }
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.warn('[auth] init failed:', err?.message || err)
+        }
+        if (!mounted) return
+        setSession(null)
+        setUser(null)
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    }
+
+    initSession()
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (!mounted) return
       setSession(newSession)
       setUser(newSession?.user ?? null)
     })
 
-    return () => subscription.unsubscribe()
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+    }
   }, [])
 
   const signIn = async (email, password) => {
