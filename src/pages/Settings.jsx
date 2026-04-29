@@ -1,96 +1,338 @@
 import { useState } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { Download, Trash2, Mail } from 'lucide-react'
+import {
+  Bell,
+  Download,
+  KeyRound,
+  Mail,
+  Save,
+  Trash2,
+  User as UserIcon,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import Button from '../components/ui/Button.jsx'
+import PasswordInput from '../components/ui/PasswordInput.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
+import { useUserSettings } from '../hooks/useUserSettings.js'
 import { supabase } from '../lib/supabase.js'
+
+const NOTIFY_DAYS_OPTIONS = [1, 2, 3, 5, 7, 14]
+
+function SectionCard({ icon: Icon, title, description, children, danger = false }) {
+  return (
+    <section
+      className={`rounded-2xl bg-light-card dark:bg-dark-card shadow-xl p-6 space-y-4 ${
+        danger ? 'border-2 border-red-500/30' : ''
+      }`}
+    >
+      <header className="space-y-1">
+        <h2
+          className={`text-xl font-bold flex items-center gap-2 ${
+            danger ? 'text-red-500' : 'text-gray-900 dark:text-white'
+          }`}
+        >
+          <Icon
+            size={20}
+            className={danger ? 'text-red-500' : 'text-brand-500'}
+            aria-hidden="true"
+          />
+          {title}
+        </h2>
+        {description && (
+          <p className="text-sm text-gray-600 dark:text-gray-400">{description}</p>
+        )}
+      </header>
+      {children}
+    </section>
+  )
+}
+
+function ToggleRow({ label, description, checked, onChange, disabled = false, id }) {
+  const fieldId =
+    id || `toggle-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <label
+          htmlFor={fieldId}
+          className="block font-medium text-gray-900 dark:text-white cursor-pointer"
+        >
+          {label}
+        </label>
+        {description && (
+          <p className="text-sm text-gray-600 dark:text-gray-400">{description}</p>
+        )}
+      </div>
+      <button
+        id={fieldId}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
+          checked ? 'bg-brand-500' : 'bg-gray-300 dark:bg-gray-600'
+        }`}
+      >
+        <span
+          className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+            checked ? 'translate-x-5' : 'translate-x-0.5'
+          }`}
+        />
+      </button>
+    </div>
+  )
+}
 
 export default function Settings() {
   const { user, signOut } = useAuth()
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const { settings, loading: settingsLoading, updateSettings } = useUserSettings()
 
-  const handleExport = async () => {
-    setLoading(true)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [pwdLoading, setPwdLoading] = useState(false)
+  const [pwdError, setPwdError] = useState(null)
+
+  // -------------- Préférences notifications --------------
+  const handleToggleNotify = async (next) => {
     try {
-      const { data, error } = await supabase.functions.invoke('export-user-data')
-      if (error) throw error
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `export-${user.id}-${Date.now()}.json`
-      a.click()
-      URL.revokeObjectURL(url)
-      toast.success('Vos données ont été exportées')
-    } catch (e) {
-      toast.error('Erreur lors de l\'export')
-    } finally {
-      setLoading(false)
+      await updateSettings({ notify_expirations: next })
+      toast.success(next ? 'Notifications activées' : 'Notifications désactivées')
+    } catch {
+      toast.error('Impossible de mettre à jour les préférences')
     }
   }
 
+  const handleChangeDaysBefore = async (e) => {
+    const value = Number(e.target.value)
+    if (Number.isNaN(value)) return
+    try {
+      await updateSettings({ notify_days_before: value })
+      toast.success('Préférence enregistrée')
+    } catch {
+      toast.error('Erreur lors de l\u2019enregistrement')
+    }
+  }
+
+  // -------------- Mot de passe --------------
+  const handleChangePassword = async (e) => {
+    e.preventDefault()
+    setPwdError(null)
+
+    if (newPassword.length < 8) {
+      setPwdError('Le mot de passe doit faire au moins 8 caractères.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPwdError('Les deux mots de passe ne correspondent pas.')
+      return
+    }
+
+    setPwdLoading(true)
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) throw error
+      toast.success('Mot de passe mis à jour')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Impossible de mettre à jour le mot de passe.'
+      setPwdError(message)
+      toast.error(message)
+    } finally {
+      setPwdLoading(false)
+    }
+  }
+
+  // -------------- Export RGPD --------------
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      const { data, error } = await supabase.functions.invoke('export-user-data')
+      if (error) throw error
+
+      const payload =
+        data instanceof Blob
+          ? await data.text()
+          : typeof data === 'string'
+            ? data
+            : JSON.stringify(data, null, 2)
+      const blob = new Blob([payload], { type: 'application/json' })
+
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `antigaspi-export-${user?.id || 'me'}-${Date.now()}.json`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      toast.success('Vos données ont été exportées')
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Erreur lors de l\u2019export'
+      toast.error(message)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  // -------------- Suppression compte --------------
   const handleDelete = async () => {
-    setLoading(true)
+    setDeleting(true)
     try {
       const { error } = await supabase.functions.invoke('delete-user-account')
       if (error) throw error
-      await signOut()
       toast.success('Votre compte a été supprimé')
+      await signOut()
     } catch (e) {
-      toast.error('Erreur lors de la suppression')
+      const message = e instanceof Error ? e.message : 'Erreur lors de la suppression'
+      toast.error(message)
     } finally {
-      setLoading(false)
+      setDeleting(false)
+      setConfirmDelete(false)
     }
   }
 
   return (
     <>
       <Helmet>
-        <title>Paramètres — JavaChrist</title>
+        <title>Paramètres — AntiGaspi</title>
+        <meta
+          name="description"
+          content="Gère ton compte, tes préférences et tes données AntiGaspi."
+        />
       </Helmet>
 
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-        <h1 className="text-4xl font-bold text-gray-900 dark:text-white">Paramètres</h1>
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
+        <header>
+          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">
+            Paramètres
+          </h1>
+          <p className="mt-1 text-gray-600 dark:text-gray-400">
+            Compte, préférences et droits RGPD.
+          </p>
+        </header>
 
         {/* Compte */}
-        <section className="card space-y-3">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            <Mail size={20} className="text-brand-500" />
-            Mon compte
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400">
-            Email : <span className="font-medium text-gray-900 dark:text-white">{user?.email}</span>
-          </p>
-        </section>
+        <SectionCard
+          icon={UserIcon}
+          title="Mon compte"
+          description="Informations de connexion."
+        >
+          <div className="space-y-1">
+            <p className="text-sm text-gray-500 dark:text-gray-400 inline-flex items-center gap-1.5">
+              <Mail size={14} aria-hidden="true" />
+              Email
+            </p>
+            <p className="font-medium text-gray-900 dark:text-white break-all">
+              {user?.email}
+            </p>
+          </div>
+        </SectionCard>
+
+        {/* Sécurité */}
+        <SectionCard
+          icon={KeyRound}
+          title="Sécurité"
+          description="Change ton mot de passe régulièrement."
+        >
+          <form onSubmit={handleChangePassword} className="space-y-4">
+            <PasswordInput
+              label="Nouveau mot de passe"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+            <PasswordInput
+              label="Confirmer le nouveau mot de passe"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              error={pwdError || undefined}
+              required
+            />
+            <Button type="submit" loading={pwdLoading} icon={Save}>
+              Mettre à jour
+            </Button>
+          </form>
+        </SectionCard>
+
+        {/* Préférences notifications */}
+        <SectionCard
+          icon={Bell}
+          title="Notifications"
+          description="Reçois un email quand des produits arrivent à péremption."
+        >
+          {settingsLoading ? (
+            <div className="h-20 animate-pulse bg-light-input dark:bg-dark-input rounded-xl" />
+          ) : (
+            <div className="space-y-5">
+              <ToggleRow
+                label="Alertes péremption par email"
+                description="Un email récapitulatif quotidien si des produits périment bientôt."
+                checked={settings?.notify_expirations ?? true}
+                onChange={handleToggleNotify}
+              />
+
+              <div
+                className={`flex items-center justify-between gap-4 ${
+                  settings?.notify_expirations ? '' : 'opacity-50'
+                }`}
+              >
+                <label
+                  htmlFor="notify-days"
+                  className="font-medium text-gray-900 dark:text-white"
+                >
+                  Délai avant péremption
+                  <p className="font-normal text-sm text-gray-600 dark:text-gray-400">
+                    Combien de jours avant la DLC veux-tu être prévenu ?
+                  </p>
+                </label>
+                <select
+                  id="notify-days"
+                  value={settings?.notify_days_before ?? 3}
+                  onChange={handleChangeDaysBefore}
+                  disabled={!settings?.notify_expirations}
+                  className="bg-light-input dark:bg-dark-input rounded-xl px-3 py-2 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none disabled:cursor-not-allowed"
+                >
+                  {NOTIFY_DAYS_OPTIONS.map((d) => (
+                    <option key={d} value={d}>
+                      {d} jour{d > 1 ? 's' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+        </SectionCard>
 
         {/* Export RGPD */}
-        <section className="card space-y-3">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            <Download size={20} className="text-brand-500" />
-            Exporter mes données
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400">
-            Téléchargez l'ensemble de vos données au format JSON. Conformément au RGPD, vous
-            pouvez exporter vos données à tout moment.
-          </p>
-          <Button onClick={handleExport} loading={loading} icon={Download}>
+        <SectionCard
+          icon={Download}
+          title="Exporter mes données"
+          description="Téléchargez l'ensemble de vos données au format JSON. Conformément au RGPD, vous pouvez les exporter à tout moment."
+        >
+          <Button onClick={handleExport} loading={exporting} icon={Download}>
             Télécharger mes données
           </Button>
-        </section>
+        </SectionCard>
 
         {/* Suppression compte */}
-        <section className="card space-y-3 border-2 border-red-500/30">
-          <h2 className="text-xl font-bold text-red-500 flex items-center gap-2">
-            <Trash2 size={20} />
-            Zone dangereuse
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400">
-            La suppression de votre compte est <strong>irréversible</strong>. Toutes vos données
-            seront effacées définitivement.
-          </p>
+        <SectionCard
+          icon={Trash2}
+          title="Zone dangereuse"
+          description="La suppression de votre compte est irréversible. Toutes vos données seront effacées définitivement."
+          danger
+        >
           <Button
             variant="danger"
             onClick={() => setConfirmDelete(true)}
@@ -98,7 +340,7 @@ export default function Settings() {
           >
             Supprimer mon compte
           </Button>
-        </section>
+        </SectionCard>
       </div>
 
       <ConfirmDialog
@@ -110,7 +352,7 @@ export default function Settings() {
         confirmText="Oui, supprimer"
         cancelText="Annuler"
         variant="danger"
-        loading={loading}
+        loading={deleting}
       />
     </>
   )
