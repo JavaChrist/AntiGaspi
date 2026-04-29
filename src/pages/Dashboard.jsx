@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -16,7 +16,9 @@ import {
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useFridge } from '../hooks/useFridge.js'
 import Button from '../components/ui/Button.jsx'
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import ProductCard from '../components/fridge/ProductCard.jsx'
+import EditProductModal from '../components/fridge/EditProductModal.jsx'
 import { cn } from '../lib/utils.js'
 
 const STATS_ACCENTS = {
@@ -204,7 +206,14 @@ export default function Dashboard() {
     loading: fridgeLoading,
     error,
     refresh,
+    updateProduct,
+    removeProduct,
   } = useFridge()
+
+  const [editTarget, setEditTarget] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [removing, setRemoving] = useState(false)
 
   // Toast d'erreur déclenché à chaque nouvelle erreur, avec action "Réessayer".
   // Ne se redéclenche pas tant que la même référence d'erreur reste.
@@ -218,6 +227,37 @@ export default function Dashboard() {
       },
     })
   }, [error, refresh])
+
+  const handleSaveEdit = async (id, payload) => {
+    setSaving(true)
+    try {
+      await updateProduct(id, payload)
+      toast.success('Produit mis à jour')
+      setEditTarget(null)
+    } catch (err) {
+      toast.error('Impossible de mettre à jour', {
+        description: err?.message || 'Erreur inconnue',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setRemoving(true)
+    try {
+      await removeProduct(deleteTarget.id)
+      toast.success(`${deleteTarget.name} supprimé`)
+      setDeleteTarget(null)
+    } catch (err) {
+      toast.error('Impossible de supprimer', {
+        description: err?.message || 'Erreur inconnue',
+      })
+    } finally {
+      setRemoving(false)
+    }
+  }
 
   if (!authLoading && !isAuthenticated) {
     return <UnauthenticatedLanding />
@@ -309,12 +349,39 @@ export default function Dashboard() {
           >
             {products.map((product) => (
               <div role="listitem" key={product.id}>
-                <ProductCard product={product} />
+                <ProductCard
+                  product={product}
+                  onEdit={setEditTarget}
+                  onDelete={setDeleteTarget}
+                />
               </div>
             ))}
           </div>
         )}
       </div>
+
+      <EditProductModal
+        isOpen={!!editTarget}
+        product={editTarget}
+        onClose={() => !saving && setEditTarget(null)}
+        onSave={handleSaveEdit}
+        loading={saving}
+      />
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        onClose={() => !removing && setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        title="Supprimer ce produit ?"
+        message={
+          deleteTarget
+            ? `« ${deleteTarget.name} » sera retiré définitivement de ton frigo.`
+            : ''
+        }
+        confirmText="Supprimer"
+        variant="danger"
+        loading={removing}
+      />
     </>
   )
 }
