@@ -52,6 +52,7 @@ const RequestSchema = z.object({
     .max(20, 'Maximum 20 ingrédients'),
   servings: z.number().int().positive().max(12).optional(),
   difficulty: z.enum(['easy', 'medium', 'hard']).optional(),
+  vegetarian: z.boolean().optional().default(false),
   language: z.enum(['fr', 'en']).default('fr'),
 })
 
@@ -123,6 +124,10 @@ function recipeToMarkdown(recipe: Recipe): string {
 // ============================================================
 
 function buildPrompts(input: z.infer<typeof RequestSchema>) {
+  const vegetarianRule = input.vegetarian
+    ? `\n- IMPORTANT : la recette doit être STRICTEMENT VÉGÉTARIENNE. Aucune viande, aucun poisson, aucun fruit de mer. Œufs et produits laitiers autorisés. Si un ingrédient fourni est carné, ignore-le ou propose un substitut végétal.`
+    : ''
+
   const systemPrompt = `Tu es un chef cuisinier français expert en cuisine anti-gaspi.
 Ton objectif : proposer une recette simple, savoureuse, qui utilise au mieux les ingrédients qui périment bientôt.
 
@@ -132,7 +137,7 @@ Règles strictes :
 - Suggère uniquement des produits courants en complément (sel, poivre, huile…).
 - Étapes claires, numérotables, en phrases complètes.
 - Pas d'emoji dans le JSON. Pas de markdown dans les valeurs.
-- Langue : ${input.language === 'en' ? 'anglais' : 'français'}.
+- Langue : ${input.language === 'en' ? 'anglais' : 'français'}.${vegetarianRule}
 
 Format JSON strict attendu :
 {
@@ -151,6 +156,7 @@ ${input.ingredients.map((i) => `- ${i}`).join('\n')}
 
 ${input.servings ? `Nombre de portions souhaité : ${input.servings}` : ''}
 ${input.difficulty ? `Difficulté souhaitée : ${input.difficulty}` : ''}
+${input.vegetarian ? 'Régime : VÉGÉTARIEN strict (pas de viande ni de poisson).' : ''}
 
 Propose-moi UNE recette anti-gaspi qui utilise au maximum ces produits. Renvoie strictement le JSON.`
 

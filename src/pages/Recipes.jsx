@@ -172,10 +172,20 @@ export default function Recipes() {
     return recipes
   }, [recipes, filter])
 
-  const handleGenerate = async ({ ingredients, servings, difficulty }) => {
+  const handleGenerate = async ({
+    ingredients,
+    servings,
+    difficulty,
+    vegetarian,
+  }) => {
     setGenerating(true)
     try {
-      const recipe = await generate({ ingredients, servings, difficulty })
+      const recipe = await generate({
+        ingredients,
+        servings,
+        difficulty,
+        vegetarian,
+      })
       setGenerated(recipe)
       setGeneratedSaved(false)
       setGenerateOpen(false)

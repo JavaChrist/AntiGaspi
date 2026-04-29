@@ -84,17 +84,25 @@ export function useRecipes() {
     refresh()
   }, [refresh])
 
-  const generate = useCallback(async ({ ingredients, servings, difficulty }) => {
-    const recipe = await generateRecipe({ ingredients, servings, difficulty })
-    if (recipe?.quota) {
-      setQuota({
-        used: recipe.quota.used ?? 0,
-        limit: recipe.quota.limit ?? 5,
-        isPremium: !!recipe.quota.is_premium,
+  const generate = useCallback(
+    async ({ ingredients, servings, difficulty, vegetarian }) => {
+      const recipe = await generateRecipe({
+        ingredients,
+        servings,
+        difficulty,
+        vegetarian,
       })
-    }
-    return recipe
-  }, [])
+      if (recipe?.quota) {
+        setQuota({
+          used: recipe.quota.used ?? 0,
+          limit: recipe.quota.limit ?? 5,
+          isPremium: !!recipe.quota.is_premium,
+        })
+      }
+      return recipe
+    },
+    [],
+  )
 
   const save = useCallback(
     async (recipe, householdId = null) => {

@@ -6,9 +6,9 @@ export default function Footer() {
   return (
     <footer className="border-t border-light-border dark:border-dark-border bg-light-card dark:bg-dark-card mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
           {/* Liens légaux */}
-          <nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-600 dark:text-gray-400">
+          <nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-600 dark:text-gray-400 justify-center md:justify-start">
             <Link to="/mentions-legales" className="hover:text-brand-500 transition">
               Mentions légales
             </Link>
@@ -24,7 +24,7 @@ export default function Footer() {
           </nav>
 
           {/* Copyright avec logo JavaChrist + avatar Christian (discrets) */}
-          <div className="flex items-center justify-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+          <div className="flex items-center justify-center md:justify-end gap-2 text-sm text-gray-600 dark:text-gray-400">
             <span>© {year}</span>
             <img
               src="/icones/avatar-christian.png"
@@ -45,16 +45,6 @@ export default function Footer() {
                 className="h-4 w-auto"
               />
               JavaChrist
-            </a>
-          </div>
-
-          {/* Contact */}
-          <div className="text-sm text-gray-600 dark:text-gray-400 md:text-right">
-            <a
-              href="mailto:contact@javachrist.fr"
-              className="hover:text-brand-500 transition"
-            >
-              contact@javachrist.fr
             </a>
           </div>
         </div>

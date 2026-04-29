@@ -92,15 +92,21 @@ async function extractFunctionError(error) {
  * @param {string[]} params.ingredients      - Au moins 2, max 20
  * @param {number}   [params.servings]       - 1..12
  * @param {'easy'|'medium'|'hard'} [params.difficulty]
+ * @param {boolean}  [params.vegetarian]     - Si true, recette sans viande ni poisson
  * @returns {Promise<GeneratedRecipe>}
  */
-export async function generateRecipe({ ingredients, servings, difficulty }) {
+export async function generateRecipe({
+  ingredients,
+  servings,
+  difficulty,
+  vegetarian,
+}) {
   if (!Array.isArray(ingredients) || ingredients.length < 2) {
     throw new Error('Il faut au moins 2 ingrédients pour générer une recette')
   }
 
   const { data, error } = await supabase.functions.invoke('generate-recipes', {
-    body: { ingredients, servings, difficulty },
+    body: { ingredients, servings, difficulty, vegetarian },
   })
 
   if (error) {

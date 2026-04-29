@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Sparkles, Check } from 'lucide-react'
+import { Sparkles, Check, Leaf } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import { cn } from '../../lib/utils.js'
 
@@ -31,6 +31,7 @@ export default function GenerateRecipeForm({
   const [selectedIds, setSelectedIds] = useState(() => new Set(defaultSelectedIds))
   const [servings, setServings] = useState(2)
   const [difficulty, setDifficulty] = useState('easy')
+  const [vegetarian, setVegetarian] = useState(false)
 
   // Re-sync si la liste de défaut change après mount (ex : useFridge a re-fetch)
   useEffect(() => {
@@ -64,6 +65,7 @@ export default function GenerateRecipeForm({
       ingredients: selectedNames,
       servings,
       difficulty,
+      vegetarian,
     })
   }
 
@@ -191,6 +193,32 @@ export default function GenerateRecipeForm({
             ))}
           </div>
         </div>
+      </div>
+
+      <div>
+        <p className="text-sm font-semibold text-gray-900 dark:text-white mb-2">
+          Régime alimentaire
+        </p>
+        <button
+          type="button"
+          onClick={() => setVegetarian((v) => !v)}
+          aria-pressed={vegetarian}
+          className={cn(
+            'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border-2 transition w-full sm:w-auto justify-center',
+            vegetarian
+              ? 'bg-brand-500 border-brand-500 text-white'
+              : 'bg-light-input dark:bg-dark-input border-transparent text-gray-700 dark:text-gray-200 hover:border-brand-500',
+          )}
+        >
+          <Leaf size={16} aria-hidden="true" />
+          Végétarien
+          {vegetarian && <Check size={16} aria-hidden="true" />}
+        </button>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+          {vegetarian
+            ? 'Pas de viande ni de poisson dans la recette générée.'
+            : 'Aucune restriction (viande, poisson autorisés).'}
+        </p>
       </div>
 
       {remaining !== null && remaining === 0 && (
