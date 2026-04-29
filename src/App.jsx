@@ -5,6 +5,7 @@ import { AuthProvider } from './contexts/AuthContext.jsx'
 import Layout from './components/layout/Layout.jsx'
 import OfflineBanner from './components/OfflineBanner.jsx'
 import CookieBanner from './components/CookieBanner.jsx'
+import PwaUpdatePrompt from './components/PwaUpdatePrompt.jsx'
 
 import Login from './pages/Login.jsx'
 import Signup from './pages/Signup.jsx'
@@ -37,6 +38,7 @@ export default function App() {
           </Route>
         </Routes>
         <CookieBanner />
+        <PwaUpdatePrompt />
         <Toaster
           position="top-right"
           theme="system"
