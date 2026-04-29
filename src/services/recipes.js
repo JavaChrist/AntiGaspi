@@ -31,6 +31,61 @@ import { supabase } from '../lib/supabase.js'
  */
 
 /**
+ * Tente d'extraire le détail d'erreur structuré renvoyé par l'Edge Function.
+ * Le SDK Supabase masque les statuts non-2xx derrière un message générique
+ * ("Edge Function returned a non-2xx status code"), alors qu'on a en fait
+ * un body JSON `{ error: "...", quota?: {...} }`.
+ *
+ * On essaie successivement :
+ *   1. error.context.json()      (Response Web standard)
+ *   2. error.context.text()      (fallback si déjà consommé / non-JSON)
+ *   3. error.context.clone()...  (au cas où le body est verrouillé)
+ *
+ * @param {any} error
+ * @returns {Promise<{ message: string, status: number|undefined, body: any }>}
+ */
+async function extractFunctionError(error) {
+  const ctx = error?.context
+  const status = typeof ctx?.status === 'number' ? ctx.status : undefined
+  const fallbackMessage = error?.message || 'Erreur de génération'
+
+  if (!ctx) {
+    return { message: fallbackMessage, status, body: null }
+  }
+
+  // Si le body est encore lisible, tente JSON puis texte
+  const tryParse = async (response) => {
+    try {
+      return await response.json()
+    } catch {
+      try {
+        const txt = await response.text()
+        return txt ? { error: txt } : null
+      } catch {
+        return null
+      }
+    }
+  }
+
+  let body = null
+  try {
+    if (typeof ctx.clone === 'function') {
+      body = await tryParse(ctx.clone())
+    } else if (typeof ctx.json === 'function') {
+      body = await tryParse(ctx)
+    }
+  } catch {
+    // ignore
+  }
+
+  const message =
+    (body && typeof body === 'object' && body.error) ||
+    fallbackMessage
+
+  return { message, status, body }
+}
+
+/**
  * Génère une recette via l'Edge Function Mistral.
  *
  * @param {object} params
@@ -49,23 +104,21 @@ export async function generateRecipe({ ingredients, servings, difficulty }) {
   })
 
   if (error) {
-    // L'Edge Function renvoie souvent un body JSON d'erreur structuré
-    const fnContext = /** @type {any} */ (error).context
-    let message = error.message || 'Erreur de génération'
-    let extra = {}
-    try {
-      if (fnContext && typeof fnContext.json === 'function') {
-        const body = await fnContext.json()
-        if (body?.error) message = body.error
-        if (body?.quota) extra.quota = body.quota
-      }
-    } catch {
-      // ignore parsing errors
+    const { message, status, body } = await extractFunctionError(error)
+
+    if (import.meta.env.DEV) {
+      console.warn('[generateRecipe] edge function error', {
+        status,
+        message,
+        body,
+      })
     }
-    const err = new Error(message)
-    Object.assign(err, extra)
-    err.status = fnContext?.status
-    throw err
+
+    const wrapped = new Error(message)
+    wrapped.status = status
+    if (body?.quota) wrapped.quota = body.quota
+    wrapped.cause = error
+    throw wrapped
   }
 
   if (!data || !data.title || !data.content_md) {

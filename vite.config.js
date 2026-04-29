@@ -45,21 +45,34 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/icones\//, /\.[a-zA-Z0-9]+$/],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/.*/,
+            // Cache UNIQUEMENT les GET vers l'API REST Supabase.
+            // Les Edge Functions (POST, dynamique) et le Realtime
+            // (WebSocket) ne doivent JAMAIS passer par le SW.
+            urlPattern: ({ url, request, sameOrigin: _ }) =>
+              request.method === 'GET' &&
+              url.hostname.endsWith('.supabase.co') &&
+              !url.pathname.startsWith('/functions/') &&
+              !url.pathname.startsWith('/realtime/'),
             handler: 'NetworkFirst',
+            method: 'GET',
             options: {
               cacheName: 'supabase-api',
               networkTimeoutSeconds: 10,
               expiration: { maxEntries: 50, maxAgeSeconds: 60 * 5 },
+              cacheableResponse: { statuses: [0, 200] },
             },
           },
           {
-            urlPattern: /^https:\/\/world\.openfoodfacts\.org\/.*/,
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' &&
+              url.hostname === 'world.openfoodfacts.org',
             handler: 'NetworkFirst',
+            method: 'GET',
             options: {
               cacheName: 'openfoodfacts-api',
               networkTimeoutSeconds: 8,
               expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
             },
           },
           {
@@ -68,6 +81,7 @@ export default defineConfig({
             options: {
               cacheName: 'google-fonts',
               expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
             },
           },
         ],

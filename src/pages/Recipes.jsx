@@ -181,13 +181,22 @@ export default function Recipes() {
       setGenerateOpen(false)
       toast.success('Recette générée !')
     } catch (err) {
-      const msg = err?.message || 'Erreur lors de la génération'
-      toast.error(msg, {
-        description:
-          err?.status === 429
-            ? 'Limite mensuelle atteinte ou trop de requêtes.'
-            : undefined,
-      })
+      const status = err?.status
+      let title = err?.message || 'Erreur lors de la génération'
+      let description
+
+      if (status === 401) {
+        title = 'Session expirée'
+        description = 'Reconnecte-toi pour continuer.'
+      } else if (status === 429) {
+        description = 'Limite mensuelle atteinte. Passe en Premium pour générer sans limite.'
+      } else if (status === 502) {
+        description = "Mistral est momentanément indisponible. Réessaie dans un instant."
+      } else if (status === 500) {
+        description = "Erreur serveur. Vérifie que la clé Mistral est bien configurée côté Supabase."
+      }
+
+      toast.error(title, { description, duration: 8000 })
     } finally {
       setGenerating(false)
     }
