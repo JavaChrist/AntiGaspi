@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
-import { LogOut, User, Settings as SettingsIcon } from 'lucide-react'
+import { LogOut, User, Settings as SettingsIcon, ChefHat } from 'lucide-react'
 import ThemeToggle from '../ui/ThemeToggle.jsx'
 import Button from '../ui/Button.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
@@ -45,6 +45,19 @@ export default function Header() {
               Tableau de bord
             </NavLink>
             <NavLink
+              to="/recipes"
+              className={({ isActive }) =>
+                `px-4 py-2 rounded-xl font-medium transition inline-flex items-center gap-1.5 ${
+                  isActive
+                    ? 'text-brand-500'
+                    : 'text-gray-600 dark:text-gray-300 hover:text-brand-500'
+                }`
+              }
+            >
+              <ChefHat size={18} aria-hidden="true" />
+              Recettes
+            </NavLink>
+            <NavLink
               to="/about"
               className={({ isActive }) =>
                 `px-4 py-2 rounded-xl font-medium transition ${
@@ -61,6 +74,15 @@ export default function Header() {
 
         {/* Actions */}
         <div className="flex items-center gap-2">
+          {isAuthenticated && (
+            <Link
+              to="/recipes"
+              className="md:hidden p-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-light-hover dark:hover:bg-dark-hover hover:text-brand-500 transition"
+              aria-label="Recettes IA"
+            >
+              <ChefHat size={20} />
+            </Link>
+          )}
           <ThemeToggle />
           {isAuthenticated ? (
             <>

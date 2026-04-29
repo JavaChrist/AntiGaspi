@@ -11,6 +11,7 @@ import {
   Leaf,
   RotateCcw,
   Sparkles,
+  ChefHat,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useFridge } from '../hooks/useFridge.js'
@@ -247,9 +248,24 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <Link to="/add" className="self-start sm:self-auto">
-            <Button icon={Plus}>Ajouter un produit</Button>
-          </Link>
+          <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+            {products.length >= 2 && (
+              <Link
+                to={
+                  byStatus.urgent + byStatus.warning > 0
+                    ? '/recipes?auto=1'
+                    : '/recipes'
+                }
+              >
+                <Button variant="secondary" icon={ChefHat}>
+                  Générer une recette
+                </Button>
+              </Link>
+            )}
+            <Link to="/add">
+              <Button icon={Plus}>Ajouter un produit</Button>
+            </Link>
+          </div>
         </header>
 
         <section
