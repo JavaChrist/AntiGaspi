@@ -1,0 +1,360 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { supabase } from '../lib/supabase.js'
+import { useAuth } from '../contexts/AuthContext.jsx'
+
+/**
+ * Hook de gestion du frigo AntiGaspi.
+ *
+ * - Récupère le premier household auquel appartient l'utilisateur courant
+ *   (pour le MVP : 1 household par user, créé automatiquement à l'inscription).
+ * - Liste les produits triés par DLC croissante (les plus urgents d'abord).
+ * - Décore chaque produit avec daysUntilExpiry, dlcStatus, dlcColorClass.
+ * - Expose des CRUD (add / update / remove) + refresh manuel.
+ * - S'abonne au realtime Supabase pour le mode famille (premium).
+ *
+ * @returns {{
+ *   householdId: string|null,
+ *   products: Array<object>,
+ *   byStatus: { urgent: number, warning: number, ok: number },
+ *   loading: boolean,
+ *   error: Error|null,
+ *   addProduct: (data: object) => Promise<object>,
+ *   updateProduct: (id: string, data: object) => Promise<object>,
+ *   removeProduct: (id: string) => Promise<void>,
+ *   refresh: () => Promise<void>,
+ * }}
+ */
+
+const MS_PER_DAY = 1000 * 60 * 60 * 24
+
+const DLC_COLOR_CLASSES = {
+  urgent: 'bg-dlc-urgent text-white',
+  warning: 'bg-dlc-warning text-white',
+  ok: 'bg-dlc-ok text-white',
+}
+
+/**
+ * Convertit n'importe quoi (PostgrestError Supabase, string, etc.)
+ * en Error avec un message lisible.
+ * @param {unknown} err
+ * @returns {Error}
+ */
+function toError(err) {
+  if (err instanceof Error) return err
+  if (err && typeof err === 'object') {
+    const message =
+      err.message ||
+      err.error_description ||
+      err.error ||
+      err.details ||
+      err.hint ||
+      'Erreur inconnue'
+    const wrapped = new Error(message)
+    wrapped.cause = err
+    if (err.code) wrapped.code = err.code
+    return wrapped
+  }
+  return new Error(String(err))
+}
+
+// Champs autorisés en update (whitelist côté client, RLS côté serveur)
+const UPDATABLE_FIELDS = [
+  'name',
+  'barcode',
+  'brand',
+  'category',
+  'quantity',
+  'unit',
+  'expiry_date',
+  'opened_date',
+  'image_url',
+  'nutriscore',
+  'notes',
+]
+
+/**
+ * Nombre de jours entre aujourd'hui et la DLC (négatif si dépassée)
+ * @param {string|null} expiryDate
+ * @returns {number|null}
+ */
+function getDaysUntilExpiry(expiryDate) {
+  if (!expiryDate) return null
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const expiry = new Date(expiryDate)
+  if (Number.isNaN(expiry.getTime())) return null
+  expiry.setHours(0, 0, 0, 0)
+  return Math.round((expiry.getTime() - today.getTime()) / MS_PER_DAY)
+}
+
+/**
+ * Statut DLC selon les seuils définis dans .cursorrules
+ * @param {number|null} daysLeft
+ * @returns {'urgent'|'warning'|'ok'}
+ */
+function getDlcStatus(daysLeft) {
+  if (daysLeft === null) return 'ok'
+  if (daysLeft <= 1) return 'urgent'
+  if (daysLeft <= 3) return 'warning'
+  return 'ok'
+}
+
+function decorateProduct(product) {
+  const daysUntilExpiry = getDaysUntilExpiry(product.expiry_date)
+  const dlcStatus = getDlcStatus(daysUntilExpiry)
+  return {
+    ...product,
+    daysUntilExpiry,
+    dlcStatus,
+    dlcColorClass: DLC_COLOR_CLASSES[dlcStatus],
+  }
+}
+
+async function fetchProductsByHousehold(householdId) {
+  const { data, error } = await supabase
+    .from('products')
+    .select('*')
+    .eq('household_id', householdId)
+    .order('expiry_date', { ascending: true, nullsFirst: false })
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data ?? []
+}
+
+export function useFridge() {
+  const { user } = useAuth()
+  const userId = user?.id ?? null
+
+  const [householdId, setHouseholdId] = useState(null)
+  const [rawProducts, setRawProducts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  // Garde-fou contre les setState après démontage / changement de user
+  const activeUserIdRef = useRef(userId)
+  useEffect(() => {
+    activeUserIdRef.current = userId
+  }, [userId])
+
+  /**
+   * Recharge depuis zéro : household actif puis produits.
+   * @type {() => Promise<void>}
+   */
+  const refresh = useCallback(async () => {
+    if (!userId) {
+      setHouseholdId(null)
+      setRawProducts([])
+      setError(null)
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError(null)
+
+    const requestedFor = userId
+
+    try {
+      const { data: memberRow, error: memberErr } = await supabase
+        .from('household_members')
+        .select('household_id')
+        .eq('user_id', userId)
+        .order('joined_at', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+
+      if (memberErr) throw memberErr
+
+      const hid = memberRow?.household_id ?? null
+
+      if (activeUserIdRef.current !== requestedFor) return
+      setHouseholdId(hid)
+
+      if (!hid) {
+        setRawProducts([])
+        return
+      }
+
+      const products = await fetchProductsByHousehold(hid)
+
+      if (activeUserIdRef.current !== requestedFor) return
+      setRawProducts(products)
+    } catch (err) {
+      if (activeUserIdRef.current !== requestedFor) return
+      const wrapped = toError(err)
+      if (import.meta.env.DEV) {
+        console.warn('[useFridge] refresh failed:', wrapped.message, err)
+      }
+      setError(wrapped)
+    } finally {
+      if (activeUserIdRef.current === requestedFor) {
+        setLoading(false)
+      }
+    }
+  }, [userId])
+
+  // Chargement initial + à chaque changement d'utilisateur
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  // Realtime : un autre membre du household ajoute / modifie / supprime un produit
+  useEffect(() => {
+    if (!householdId) return undefined
+
+    const channel = supabase
+      .channel(`fridge:${householdId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'products',
+          filter: `household_id=eq.${householdId}`,
+        },
+        async () => {
+          try {
+            const products = await fetchProductsByHousehold(householdId)
+            setRawProducts(products)
+          } catch (err) {
+            if (import.meta.env.DEV) {
+              console.warn('[useFridge] realtime refetch failed:', err?.message || err)
+            }
+          }
+        },
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [householdId])
+
+  const addProduct = useCallback(
+    async (data) => {
+      if (!userId) throw new Error('Utilisateur non authentifié')
+      if (!householdId) throw new Error('Aucun frigo actif')
+      if (!data?.name?.trim()) throw new Error('Le nom du produit est requis')
+
+      const payload = {
+        household_id: householdId,
+        user_id: userId,
+        name: data.name.trim(),
+        barcode: data.barcode ?? null,
+        brand: data.brand ?? null,
+        category: data.category ?? null,
+        quantity: data.quantity ?? 1,
+        unit: data.unit ?? 'piece',
+        expiry_date: data.expiry_date ?? null,
+        opened_date: data.opened_date ?? null,
+        image_url: data.image_url ?? null,
+        nutriscore: data.nutriscore ?? null,
+        notes: data.notes ?? null,
+      }
+
+      const { data: inserted, error: insertErr } = await supabase
+        .from('products')
+        .insert(payload)
+        .select()
+        .single()
+
+      if (insertErr) {
+        if (import.meta.env.DEV) {
+          console.warn('[useFridge] addProduct failed:', insertErr.message)
+        }
+        throw insertErr
+      }
+
+      // Realtime confirmera, mais on rafraîchit l'UI immédiatement
+      setRawProducts((prev) => {
+        if (prev.some((p) => p.id === inserted.id)) return prev
+        return [...prev, inserted]
+      })
+
+      return inserted
+    },
+    [householdId, userId],
+  )
+
+  const updateProduct = useCallback(async (id, data) => {
+    if (!id) throw new Error('id du produit manquant')
+
+    const payload = Object.fromEntries(
+      Object.entries(data ?? {}).filter(([key]) => UPDATABLE_FIELDS.includes(key)),
+    )
+
+    if (Object.keys(payload).length === 0) {
+      throw new Error('Aucun champ valide à mettre à jour')
+    }
+
+    const { data: updated, error: updateErr } = await supabase
+      .from('products')
+      .update(payload)
+      .eq('id', id)
+      .select()
+      .single()
+
+    if (updateErr) {
+      if (import.meta.env.DEV) {
+        console.warn('[useFridge] updateProduct failed:', updateErr.message)
+      }
+      throw updateErr
+    }
+
+    setRawProducts((prev) => prev.map((p) => (p.id === id ? updated : p)))
+
+    return updated
+  }, [])
+
+  const removeProduct = useCallback(async (id) => {
+    if (!id) throw new Error('id du produit manquant')
+
+    const { error: deleteErr } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', id)
+
+    if (deleteErr) {
+      if (import.meta.env.DEV) {
+        console.warn('[useFridge] removeProduct failed:', deleteErr.message)
+      }
+      throw deleteErr
+    }
+
+    setRawProducts((prev) => prev.filter((p) => p.id !== id))
+  }, [])
+
+  const products = useMemo(() => {
+    return rawProducts
+      .map(decorateProduct)
+      .sort((a, b) => {
+        // Les sans-DLC (null) en dernier, sinon ordre croissant des jours restants
+        if (a.daysUntilExpiry === null && b.daysUntilExpiry === null) return 0
+        if (a.daysUntilExpiry === null) return 1
+        if (b.daysUntilExpiry === null) return -1
+        return a.daysUntilExpiry - b.daysUntilExpiry
+      })
+  }, [rawProducts])
+
+  const byStatus = useMemo(() => {
+    const counts = { urgent: 0, warning: 0, ok: 0 }
+    for (const product of products) {
+      counts[product.dlcStatus] += 1
+    }
+    return counts
+  }, [products])
+
+  return {
+    householdId,
+    products,
+    byStatus,
+    loading,
+    error,
+    addProduct,
+    updateProduct,
+    removeProduct,
+    refresh,
+  }
+}
+
+export default useFridge

@@ -1,0 +1,46 @@
+---
+description: Règles JavaChrist appliquées automatiquement à tous les fichiers du projet
+globs: ["**/*.{js,jsx,ts,tsx,css,html,sql}"]
+alwaysApply: true
+---
+
+# Règles JavaChrist — AntiGaspi
+
+Voir `.cursorrules` à la racine et `CLAUDE.md` pour le détail complet.
+
+## Synthèse rapide
+
+- **Stack** : React 18 + Vite + Tailwind + Supabase + Mistral AI + Mollie + Resend + Vercel
+- **Couleur d'accent** : `bg-brand-500` (emerald `#10B981`)
+- **Pas de** `alert()` / `confirm()` / `prompt()` → `<Modal>` / `<ConfirmDialog>` / `toast`
+- **Icônes** : lucide-react UNIQUEMENT, jamais d'emojis colorés dans l'UI
+- **Mots de passe** : composant `<PasswordInput>` (toggle œil obligatoire)
+- **Thème** : dark + light avec toggle persistant (`useTheme()`)
+- **RLS** Supabase activée sur toutes les tables
+- **Zod** pour valider les Edge Functions
+- **Conventional Commits** : `feat(scope): ...`, `fix(scope): ...`
+
+## Avant de coder
+
+1. Vérifier si un composant `src/components/ui/*` existe déjà (Button, Modal, PasswordInput…)
+2. Vérifier si un hook `src/hooks/*` existe déjà (useTheme, useAuth, useOnlineStatus)
+3. Lire `src/lib/supabase.js` et `src/lib/utils.js` avant d'importer
+
+## Structure des fichiers AntiGaspi spécifiques
+
+- `src/lib/openfoodfacts.js` — wrapper API OpenFoodFacts
+- `src/lib/barcode-scanner.js` — wrapper @zxing/browser
+- `src/services/recipes.js` — appels Edge Function `generate-recipes`
+- `src/hooks/useFridge.js` — gestion produits du frigo (CRUD + tri DLC)
+- `supabase/functions/generate-recipes/` — Edge Function Mistral AI
+- `supabase/functions/check-expirations/` — cron quotidien + alertes Resend
+
+## Codes couleur DLC dans l'UI
+
+```jsx
+const dlcColor = (daysLeft) => {
+  if (daysLeft <= 1) return 'bg-dlc-urgent text-white'   // rouge
+  if (daysLeft <= 3) return 'bg-dlc-warning text-white'  // orange
+  return 'bg-dlc-ok text-white'                           // vert
+}
+```

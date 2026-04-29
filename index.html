@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#10B981" />
+    <meta name="author" content="JavaChrist" />
+    <meta name="description" content="AntiGaspi — Suivez vos produits, évitez le gaspillage alimentaire et générez des recettes IA selon ce qui périme." />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="AntiGaspi — Anti-gaspi alimentaire" />
+    <meta property="og:description" content="Plus de gâchis ! Scannez vos produits, recevez des alertes DLC, générez des recettes IA selon ce qui périme." />
+    <meta property="og:site_name" content="JavaChrist" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:image" content="/icones/og-image.png" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Favicons (toutes tailles) -->
+    <link rel="icon" type="image/x-icon" href="/icones/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/icones/logo-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icones/logo-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/icones/logo-48.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/icones/logo-64.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/icones/logo-96.png" />
+    <link rel="icon" type="image/png" sizes="128x128" href="/icones/logo-128.png" />
+    <link rel="icon" type="image/png" sizes="256x256" href="/icones/logo-256.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icones/logo-512.png" />
+    <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icones/apple-touch-icon-3d.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Empêche le flash blanc en dark mode -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('javachrist-theme')
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+          var isDark = saved ? saved === 'dark' : prefersDark
+          if (isDark) document.documentElement.classList.add('dark')
+        } catch (e) {}
+      })()
+    </script>
+
+    <title>AntiGaspi — Anti-gaspi alimentaire</title>
+  </head>
+  <body class="bg-light-base text-gray-900 dark:bg-dark-base dark:text-white antialiased">
+    <noscript>
+      Cette application nécessite JavaScript pour fonctionner. Active-le dans
+      les paramètres de ton navigateur.
+    </noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

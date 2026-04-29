@@ -1,0 +1,52 @@
+import { Routes, Route } from 'react-router-dom'
+import { Toaster } from 'sonner'
+import { ThemeProvider } from './contexts/ThemeContext.jsx'
+import { AuthProvider } from './contexts/AuthContext.jsx'
+import Layout from './components/layout/Layout.jsx'
+import OfflineBanner from './components/OfflineBanner.jsx'
+import CookieBanner from './components/CookieBanner.jsx'
+
+import Login from './pages/Login.jsx'
+import Signup from './pages/Signup.jsx'
+import Dashboard from './pages/Dashboard.jsx'
+import AddProduct from './pages/AddProduct.jsx'
+import About from './pages/About.jsx'
+import Settings from './pages/Settings.jsx'
+import MentionsLegales from './pages/MentionsLegales.jsx'
+import PolitiqueConfidentialite from './pages/PolitiqueConfidentialite.jsx'
+import CGU from './pages/CGU.jsx'
+import NotFound from './pages/NotFound.jsx'
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <OfflineBanner />
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/add" element={<AddProduct />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/mentions-legales" element={<MentionsLegales />} />
+            <Route path="/politique-confidentialite" element={<PolitiqueConfidentialite />} />
+            <Route path="/cgu" element={<CGU />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+        <CookieBanner />
+        <Toaster
+          position="top-right"
+          theme="system"
+          richColors
+          closeButton
+          toastOptions={{
+            className: 'rounded-xl',
+          }}
+        />
+      </AuthProvider>
+    </ThemeProvider>
+  )
+}

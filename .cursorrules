@@ -1,0 +1,118 @@
+# AntiGaspi — Règles Cursor IA
+
+> Ce fichier est lu automatiquement par Cursor à chaque session.
+> Il instruit l'IA de Cursor sur le contexte, le stack et les règles JavaChrist.
+> Référence complète : voir `CLAUDE.md` à la racine.
+
+---
+
+## 🎯 Contexte du projet
+
+**Nom** : AntiGaspi
+**Type** : Progressive Web App (PWA) anti-gaspi alimentaire
+**Cible** : grand public francophone, usage quotidien
+**Couleur d'accent** : `#10B981` (emerald — vert anti-gaspi), classes `bg-brand-500`, `text-brand-500`
+**Logo** : frigo stylisé avec feuille verte
+
+## 📦 Stack technique imposé
+
+- **React 18** + hooks fonctionnels uniquement (pas de classes)
+- **Vite** (jamais Create React App)
+- **Tailwind CSS 3** — utility classes uniquement, pas de CSS modules ni styled-components
+- **Supabase** : Auth + DB + Storage + Realtime + Edge Functions
+- **Mistral AI** pour la génération de recettes (Edge Function uniquement, jamais en clair côté client)
+- **OpenFoodFacts** API pour le scan produits (gratuit, pas de clé)
+- **@zxing/browser** pour le scan code-barres
+- **Mollie** pour les paiements (jamais Stripe)
+- **Resend** pour les emails (jamais SendGrid)
+- **Plausible** pour les analytics (jamais Google Analytics)
+- **Vercel** pour le déploiement (jamais Netlify)
+- **lucide-react** pour les icônes (jamais Font Awesome ni emojis colorés)
+
+## 🚫 Interdictions strictes
+
+- ❌ `alert()`, `confirm()`, `prompt()` — utiliser `<Modal>` / `<ConfirmDialog>` / `toast` (sonner)
+- ❌ Emojis colorés dans l'UI rendue (✅ ❌ 🔒 etc.) — uniquement icônes lucide-react
+- ❌ `console.log` en production (utiliser `import.meta.env.DEV` comme garde)
+- ❌ Désactiver la RLS Supabase
+- ❌ Mettre des clés API côté client (variables `VITE_*` = publiques uniquement)
+- ❌ Utiliser Bootstrap, Material UI, Chakra, Ant Design
+- ❌ Stripe, PayPal (paiements via Mollie uniquement)
+- ❌ Redux (préférer Context + hooks, ou Zustand si vraiment nécessaire)
+- ❌ Stocker des `fichiers .css` séparés (Tailwind classes uniquement)
+
+## ✅ Règles UI/UX impératives
+
+1. **Mode sombre + clair obligatoires** avec toggle persistant (`useTheme()` déjà présent)
+2. **Inputs password** : composant `<PasswordInput>` avec toggle œil systématique
+3. **Confirmations destructives** : composant `<ConfirmDialog>` (jamais `confirm()`)
+4. **Toasts** : `import { toast } from 'sonner'`
+5. **Codes couleur DLC** : utiliser les classes `dlc-urgent` (rouge), `dlc-warning` (orange), `dlc-ok` (vert) du `tailwind.config.js`
+6. **Footer** : logo JavaChrist + avatar Christian (déjà présent dans `src/components/layout/Footer.jsx`)
+7. **lucide-react** uniquement : `import { Refrigerator, Leaf, Camera, Eye } from 'lucide-react'`
+8. **Lang HTML** : toujours `<html lang="fr">`
+
+## 🔐 Sécurité (non négociable)
+
+- RLS Supabase activée sur **toutes** les tables (`auth.uid() = user_id`)
+- Validation **Zod** sur **toutes** les Edge Functions
+- Headers HTTP dans `vercel.json` (CSP, HSTS, X-Frame-Options) — déjà configurés
+- Mistral / Resend / Mollie API keys = Edge Functions uniquement, JAMAIS côté client
+- Pages légales obligatoires : `/mentions-legales`, `/politique-confidentialite`, `/cgu`, `/cgv`
+
+## 📁 Conventions de code
+
+- **Fichiers** : composants en `PascalCase.jsx`, hooks en `useXxx.js`, libs en `kebab-case.js`
+- **Imports** : ordre = libs externes → internes → assets → styles
+- **Composants courts** (< 200 lignes) — extraire en sous-composants au-delà
+- **Async/await** plutôt que `.then()`
+- **Toujours** gérer les états loading/error (skeleton, spinner, toast erreur)
+- **Conventional Commits** : `feat(scope): ...`, `fix(scope): ...`, `chore: ...`
+
+## 🎨 Composants UI déjà disponibles
+
+À utiliser systématiquement (déjà dans `src/components/ui/`) :
+- `<Button variant="primary|secondary|ghost|danger" size="sm|md|lg" loading icon={LucideIcon}>`
+- `<Input label="..." error="..." />`
+- `<PasswordInput label="..." />` (toggle œil intégré)
+- `<Modal isOpen onClose title size="sm|md|lg|xl">`
+- `<ConfirmDialog isOpen onConfirm onClose variant="primary|danger">`
+- `<ThemeToggle />` (Sun/Moon)
+
+Et au niveau layout :
+- `<Header />` — déjà câblé avec auth + thème
+- `<Footer />` — déjà câblé avec logo JavaChrist + avatar
+- `<OfflineBanner />` — bandeau si hors-ligne
+- `<CookieBanner />` — bannière RGPD
+
+## 📊 Modèle de données AntiGaspi
+
+Tables Supabase à créer (RLS obligatoire) :
+
+| Table | Description |
+|-------|-------------|
+| `households` | Frigo familial (mode famille premium) |
+| `household_members` | Liens user ↔ household avec rôle (owner / member) |
+| `products` | Produits dans le frigo (FK household_id, name, barcode, expiry_date, category, quantity) |
+| `recipes` | Historique recettes générées (title, ingredients_used, content_md, is_favorite) |
+| `shopping_items` | Liste de courses (name, quantity, checked, household_id) |
+| `usage_quotas` | Compteur mensuel pour le freemium (recipes_generated, products_count) |
+| `subscriptions` | Abonnements Mollie actifs (mollie_id, status, valid_until) |
+
+## 💰 Modèle économique
+
+- **Free** : 30 produits max, 5 recettes IA/mois, frigo solo
+- **Premium 2,99€/mois** (Mollie) : illimité + frigo famille + recettes avancées
+
+## 📚 Références
+
+- `CLAUDE.md` — règles JavaChrist complètes
+- `PROMPT-NOUVELLE-APP.md` — template de brief de projet
+- `README.md` — installation et démarrage
+- Mistral docs : https://docs.mistral.ai/
+- OpenFoodFacts docs : https://wiki.openfoodfacts.org/API
+- Supabase docs : https://supabase.com/docs
+
+---
+
+**Avant chaque réponse importante, lire `CLAUDE.md` en entier.**
