@@ -198,35 +198,55 @@ export function useFridge() {
     refresh()
   }, [refresh])
 
-  // Realtime : un autre membre du household ajoute / modifie / supprime un produit
+  // Realtime : un autre membre du household ajoute / modifie / supprime un produit.
+  // Le realtime est un "nice-to-have" : si le WebSocket échoue (CSP, réseau,
+  // navigateur sans support, etc.), on ne fait pas planter l'app — on perd juste
+  // les mises à jour temps réel. L'utilisateur peut toujours tirer pour rafraîchir.
   useEffect(() => {
     if (!householdId) return undefined
 
-    const channel = supabase
-      .channel(`fridge:${householdId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'products',
-          filter: `household_id=eq.${householdId}`,
-        },
-        async () => {
-          try {
-            const products = await fetchProductsByHousehold(householdId)
-            setRawProducts(products)
-          } catch (err) {
-            if (import.meta.env.DEV) {
-              console.warn('[useFridge] realtime refetch failed:', err?.message || err)
+    let channel = null
+    try {
+      channel = supabase
+        .channel(`fridge:${householdId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'products',
+            filter: `household_id=eq.${householdId}`,
+          },
+          async () => {
+            try {
+              const products = await fetchProductsByHousehold(householdId)
+              setRawProducts(products)
+            } catch (err) {
+              if (import.meta.env.DEV) {
+                console.warn('[useFridge] realtime refetch failed:', err?.message || err)
+              }
             }
+          },
+        )
+        .subscribe((status, err) => {
+          if (err && import.meta.env.DEV) {
+            console.warn('[useFridge] realtime channel error:', status, err)
           }
-        },
-      )
-      .subscribe()
+        })
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.warn('[useFridge] realtime setup failed:', err?.message || err)
+      }
+    }
 
     return () => {
-      supabase.removeChannel(channel)
+      if (channel) {
+        try {
+          supabase.removeChannel(channel)
+        } catch {
+          // ignore cleanup errors
+        }
+      }
     }
   }, [householdId])
 
