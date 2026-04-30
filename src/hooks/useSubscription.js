@@ -113,6 +113,22 @@ export function useSubscription() {
     await fetchSub()
   }, [fetchSub])
 
+  /**
+   * Vérifie l'état réel du dernier paiement côté Mollie.
+   * Utilisé sur /premium/success pour détecter les abandons.
+   * Retourne 'paid' | 'pending' | 'canceled' | 'failed' | 'none'.
+   */
+  const checkPaymentStatus = useCallback(async () => {
+    const { data, error: invokeErr } = await supabase.functions.invoke(
+      'mollie-check-payment-status',
+      { body: {} },
+    )
+    if (invokeErr) throw new Error(invokeErr.message)
+    if (data?.error) throw new Error(data.error)
+    await fetchSub()
+    return data?.status || 'pending'
+  }, [fetchSub])
+
   return {
     subscription,
     isPremium,
@@ -121,6 +137,7 @@ export function useSubscription() {
     error,
     subscribe,
     cancel,
+    checkPaymentStatus,
     refresh: fetchSub,
   }
 }
