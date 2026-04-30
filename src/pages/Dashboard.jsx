@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Sparkles,
   ChefHat,
+  Crown,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useFridge } from '../hooks/useFridge.js'
@@ -168,6 +169,63 @@ function FridgeErrorState({ onRetry }) {
   )
 }
 
+/**
+ * Bandeau quota Free : visible uniquement si le owner du household
+ * n'est pas Premium. Devient warning à 80%, danger à 100%.
+ */
+function FreeQuotaBanner({ count, limit }) {
+  const ratio = limit > 0 ? count / limit : 0
+  const isFull = count >= limit
+  const isWarning = ratio >= 0.8
+
+  const tone = isFull
+    ? 'bg-dlc-urgent/10 dark:bg-dlc-urgent/20 text-dlc-urgent'
+    : isWarning
+      ? 'bg-dlc-warning/10 dark:bg-dlc-warning/20 text-dlc-warning'
+      : 'bg-light-card dark:bg-dark-card text-gray-600 dark:text-gray-300'
+
+  return (
+    <div
+      className={cn(
+        'mb-6 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-md',
+        tone,
+      )}
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        <Crown size={22} aria-hidden="true" className="shrink-0" />
+        <p className="text-sm font-medium leading-snug">
+          {isFull ? (
+            <>
+              Tu as atteint la limite de <strong>{limit}</strong> produits du
+              plan gratuit. Passe Premium pour des produits illimités.
+            </>
+          ) : isWarning ? (
+            <>
+              Tu utilises <strong>{count}</strong> sur <strong>{limit}</strong>{' '}
+              produits gratuits. Pense à passer Premium si tu veux pouvoir en
+              ajouter plus.
+            </>
+          ) : (
+            <>
+              Plan gratuit&nbsp;: <strong>{count}</strong> /{' '}
+              <strong>{limit}</strong> produits utilisés.
+            </>
+          )}
+        </p>
+      </div>
+      <Link to="/premium" className="shrink-0">
+        <Button
+          size="sm"
+          variant={isFull || isWarning ? 'primary' : 'secondary'}
+          icon={Crown}
+        >
+          Passer Premium
+        </Button>
+      </Link>
+    </div>
+  )
+}
+
 function UnauthenticatedLanding() {
   return (
     <>
@@ -203,6 +261,10 @@ export default function Dashboard() {
   const {
     products,
     byStatus,
+    productsCount,
+    productsLimit,
+    isAtLimit,
+    isOwnerPremium,
     loading: fridgeLoading,
     error,
     refresh,
@@ -302,11 +364,21 @@ export default function Dashboard() {
                 </Button>
               </Link>
             )}
-            <Link to="/add">
-              <Button icon={Plus}>Ajouter un produit</Button>
-            </Link>
+            {isAtLimit ? (
+              <Link to="/premium">
+                <Button icon={Crown}>Passer Premium</Button>
+              </Link>
+            ) : (
+              <Link to="/add">
+                <Button icon={Plus}>Ajouter un produit</Button>
+              </Link>
+            )}
           </div>
         </header>
+
+        {!isOwnerPremium && !showSkeletons && productsCount > 0 && (
+          <FreeQuotaBanner count={productsCount} limit={productsLimit} />
+        )}
 
         <section
           aria-label="Statistiques DLC"

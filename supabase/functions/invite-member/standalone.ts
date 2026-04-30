@@ -132,6 +132,22 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     )
 
+    // ---- Check Premium : le mode famille est réservé aux abonnés Premium
+    const { data: premiumRow } = await supabaseAdmin.rpc('is_premium', {
+      uid: user.id,
+    })
+    const isPremium = premiumRow === true
+    if (!isPremium) {
+      return new Response(
+        JSON.stringify({
+          error:
+            'Le mode famille est réservé aux abonnés Premium. Passe Premium pour inviter ta famille à partager le frigo.',
+          code: 'PREMIUM_REQUIRED',
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 402 },
+      )
+    }
+
     const { data: matchUsers } = await supabaseAdmin
       .from('household_members')
       .select('user_id')

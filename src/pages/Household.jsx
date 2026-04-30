@@ -17,6 +17,7 @@ import Button from '../components/ui/Button.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useHousehold } from '../hooks/useHousehold.js'
+import { useSubscription } from '../hooks/useSubscription.js'
 
 function CopyButton({ value }) {
   const [copied, setCopied] = useState(false)
@@ -172,6 +173,7 @@ function UnauthenticatedLanding() {
 
 export default function Household() {
   const { isAuthenticated, loading: authLoading } = useAuth()
+  const { isPremium } = useSubscription()
   const {
     household,
     members,
@@ -312,50 +314,80 @@ export default function Household() {
           household && (
             <>
               {/* Inviter (owner uniquement) */}
-              {isOwner && (
-                <section className="rounded-2xl bg-light-card dark:bg-dark-card shadow-xl p-6 space-y-4">
-                  <header className="space-y-1">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                      <UserPlus size={20} className="text-brand-500" aria-hidden="true" />
-                      Inviter quelqu'un
-                    </h2>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      Saisis l'email de la personne. Elle recevra un lien pour rejoindre ton frigo.
-                    </p>
-                  </header>
-                  <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-3">
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="email@exemple.fr"
-                      required
-                      aria-label="Email \u00e0 inviter"
-                      className="flex-1 bg-light-input dark:bg-dark-input rounded-xl px-4 py-3 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition focus:ring-2 focus:ring-brand-500 outline-none"
-                    />
-                    <Button type="submit" loading={inviting} icon={UserPlus}>
-                      Inviter
-                    </Button>
-                  </form>
+              {isOwner &&
+                (isPremium ? (
+                  <section className="rounded-2xl bg-light-card dark:bg-dark-card shadow-xl p-6 space-y-4">
+                    <header className="space-y-1">
+                      <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                        <UserPlus size={20} className="text-brand-500" aria-hidden="true" />
+                        Inviter quelqu'un
+                      </h2>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        Saisis l'email de la personne. Elle recevra un lien pour rejoindre ton frigo.
+                      </p>
+                    </header>
+                    <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-3">
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="email@exemple.fr"
+                        required
+                        aria-label="Email \u00e0 inviter"
+                        className="flex-1 bg-light-input dark:bg-dark-input rounded-xl px-4 py-3 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 transition focus:ring-2 focus:ring-brand-500 outline-none"
+                      />
+                      <Button type="submit" loading={inviting} icon={UserPlus}>
+                        Inviter
+                      </Button>
+                    </form>
 
-                  {lastLink && (
-                    <div className="rounded-xl bg-light-input dark:bg-dark-input p-4 space-y-2">
-                      <p className="text-sm text-gray-700 dark:text-gray-300 font-medium">
-                        Lien d'invitation à partager :
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <code className="flex-1 text-xs text-gray-600 dark:text-gray-400 break-all">
-                          {lastLink}
-                        </code>
-                        <CopyButton value={lastLink} />
+                    {lastLink && (
+                      <div className="rounded-xl bg-light-input dark:bg-dark-input p-4 space-y-2">
+                        <p className="text-sm text-gray-700 dark:text-gray-300 font-medium">
+                          Lien d'invitation à partager :
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <code className="flex-1 text-xs text-gray-600 dark:text-gray-400 break-all">
+                            {lastLink}
+                          </code>
+                          <CopyButton value={lastLink} />
+                        </div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          L'email Resend n'a pas pu être envoyé — copie ce lien manuellement.
+                        </p>
                       </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        L'email Resend n'a pas pu être envoyé — copie ce lien manuellement.
+                    )}
+                  </section>
+                ) : (
+                  <section className="rounded-2xl bg-gradient-to-br from-brand-50 to-light-card dark:from-brand-900/20 dark:to-dark-card shadow-xl p-6 space-y-4 border-2 border-brand-500/30">
+                    <header className="space-y-2">
+                      <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                        <Crown size={20} className="text-brand-500" aria-hidden="true" />
+                        Mode famille — réservé aux abonnés Premium
+                      </h2>
+                      <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                        Le mode famille te permet d'inviter ta femme, tes
+                        enfants ou tes colocataires à partager ton frigo, ta
+                        liste de courses et tes recettes. C'est l'une des
+                        fonctionnalités phares du plan Premium à 2,99{'\u00a0'}€
+                        par mois.
                       </p>
+                    </header>
+                    <ul className="text-sm text-gray-600 dark:text-gray-300 space-y-1 list-disc pl-5">
+                      <li>Invitations par email avec lien sécurisé</li>
+                      <li>Frigo synchronisé en temps réel</li>
+                      <li>Liste de courses partagée</li>
+                      <li>Notifications DLC pour tout le foyer</li>
+                    </ul>
+                    <div className="pt-2">
+                      <Link to="/premium">
+                        <Button icon={Crown} className="w-full sm:w-auto">
+                          Découvrir Premium
+                        </Button>
+                      </Link>
                     </div>
-                  )}
-                </section>
-              )}
+                  </section>
+                ))}
 
               {/* Membres */}
               <section className="rounded-2xl bg-light-card dark:bg-dark-card shadow-xl p-6">

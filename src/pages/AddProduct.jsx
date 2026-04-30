@@ -8,6 +8,7 @@ import {
   Save,
   Package,
   X as XIcon,
+  Crown,
 } from 'lucide-react'
 import { useFridge } from '../hooks/useFridge.js'
 import { fetchProductByBarcode } from '../lib/openfoodfacts.js'
@@ -38,7 +39,15 @@ const EMPTY_FORM = {
 
 export default function AddProduct() {
   const navigate = useNavigate()
-  const { addProduct, householdId, loading: fridgeLoading } = useFridge()
+  const {
+    addProduct,
+    householdId,
+    isAtLimit,
+    productsLimit,
+    productsCount,
+    isOwnerPremium,
+    loading: fridgeLoading,
+  } = useFridge()
 
   const [form, setForm] = useState(EMPTY_FORM)
   const [errors, setErrors] = useState({})
@@ -136,6 +145,54 @@ export default function AddProduct() {
     }
   }
 
+  if (!fridgeLoading && isAtLimit && !isOwnerPremium) {
+    return (
+      <>
+        <Helmet>
+          <title>Limite atteinte — AntiGaspi</title>
+        </Helmet>
+
+        <div className="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-brand-500 transition mb-6"
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+            Retour au frigo
+          </Link>
+
+          <div className="rounded-2xl bg-light-card dark:bg-dark-card shadow-xl p-8 text-center space-y-5">
+            <div className="w-16 h-16 mx-auto rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center">
+              <Crown size={32} className="text-brand-500" aria-hidden="true" />
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+              Limite atteinte&nbsp;: {productsCount} / {productsLimit}{' '}
+              produits
+            </h1>
+            <p className="text-gray-600 dark:text-gray-400">
+              Le plan gratuit autorise jusqu’à {productsLimit} produits par
+              frigo. Passe Premium pour des produits illimités, le mode famille
+              et les recettes IA sans limite&nbsp;— pour 2,99&nbsp;€ /
+              mois&nbsp;seulement.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <Link to="/premium">
+                <Button icon={Crown}>Passer Premium</Button>
+              </Link>
+              <Link to="/">
+                <Button variant="secondary">Retour au frigo</Button>
+              </Link>
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Astuce&nbsp;: tu peux aussi supprimer un produit consommé pour
+              libérer une place.
+            </p>
+          </div>
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
       <Helmet>
@@ -161,6 +218,12 @@ export default function AddProduct() {
             Scanne un code-barres pour pré-remplir les champs, ou saisis tout
             manuellement.
           </p>
+          {!isOwnerPremium && Number.isFinite(productsLimit) && (
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              Plan gratuit&nbsp;: {productsCount} / {productsLimit} produits
+              utilisés.
+            </p>
+          )}
         </header>
 
         <Button

@@ -11,11 +11,17 @@ import { useAuth } from '../contexts/AuthContext.jsx'
  * - Décore chaque produit avec daysUntilExpiry, dlcStatus, dlcColorClass.
  * - Expose des CRUD (add / update / remove) + refresh manuel.
  * - S'abonne au realtime Supabase pour le mode famille (premium).
+ * - Calcule l'état du quota Free (30 produits) basé sur le statut Premium
+ *   de l'owner du household actif.
  *
  * @returns {{
  *   householdId: string|null,
  *   products: Array<object>,
  *   byStatus: { urgent: number, warning: number, ok: number },
+ *   productsCount: number,
+ *   productsLimit: number,
+ *   isAtLimit: boolean,
+ *   isOwnerPremium: boolean,
  *   loading: boolean,
  *   error: Error|null,
  *   addProduct: (data: object) => Promise<object>,
@@ -24,6 +30,8 @@ import { useAuth } from '../contexts/AuthContext.jsx'
  *   refresh: () => Promise<void>,
  * }}
  */
+
+export const FREE_PRODUCTS_LIMIT = 30
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24
 
@@ -126,6 +134,8 @@ export function useFridge() {
   const userId = user?.id ?? null
 
   const [householdId, setHouseholdId] = useState(null)
+  const [ownerId, setOwnerId] = useState(null)
+  const [isOwnerPremium, setIsOwnerPremium] = useState(false)
   const [rawProducts, setRawProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -171,8 +181,32 @@ export function useFridge() {
       setHouseholdId(hid)
 
       if (!hid) {
+        setOwnerId(null)
+        setIsOwnerPremium(false)
         setRawProducts([])
         return
+      }
+
+      // Récupère l'owner du household + statut premium pour appliquer
+      // le quota Free correctement (30 produits max si owner non premium).
+      const { data: householdRow } = await supabase
+        .from('households')
+        .select('owner_id')
+        .eq('id', hid)
+        .maybeSingle()
+
+      const ownerUid = householdRow?.owner_id ?? null
+      if (activeUserIdRef.current !== requestedFor) return
+      setOwnerId(ownerUid)
+
+      if (ownerUid) {
+        const { data: premiumFlag } = await supabase.rpc('is_premium', {
+          uid: ownerUid,
+        })
+        if (activeUserIdRef.current !== requestedFor) return
+        setIsOwnerPremium(premiumFlag === true)
+      } else {
+        setIsOwnerPremium(false)
       }
 
       const products = await fetchProductsByHousehold(hid)
@@ -282,6 +316,20 @@ export function useFridge() {
         if (import.meta.env.DEV) {
           console.warn('[useFridge] addProduct failed:', insertErr.message)
         }
+        // Le trigger DB enforce_free_products_limit() rejette avec ce message
+        // quand un user Free atteint la limite de 30 produits.
+        const rawMessage = insertErr.message || ''
+        if (
+          rawMessage.includes('FREE_PRODUCTS_LIMIT_REACHED') ||
+          insertErr.hint?.includes('plan gratuit')
+        ) {
+          const limitErr = new Error(
+            insertErr.hint ||
+              `Limite de ${FREE_PRODUCTS_LIMIT} produits atteinte sur le plan gratuit. Passe en Premium pour des produits illimités.`,
+          )
+          limitErr.code = 'FREE_PRODUCTS_LIMIT_REACHED'
+          throw limitErr
+        }
         throw insertErr
       }
 
@@ -364,10 +412,19 @@ export function useFridge() {
     return counts
   }, [products])
 
+  const productsCount = products.length
+  const productsLimit = isOwnerPremium ? Infinity : FREE_PRODUCTS_LIMIT
+  const isAtLimit = !isOwnerPremium && productsCount >= FREE_PRODUCTS_LIMIT
+
   return {
     householdId,
+    ownerId,
+    isOwnerPremium,
     products,
     byStatus,
+    productsCount,
+    productsLimit,
+    isAtLimit,
     loading,
     error,
     addProduct,
