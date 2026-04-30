@@ -1,13 +1,11 @@
 /**
  * Informations légales centralisées pour AntiGaspi.
  *
- * À COMPLÉTER avant la mise en production : voir tous les champs
- * marqués `À COMPLÉTER` ci-dessous. Une fois remplis, les pages
- * Mentions légales / Politique de confidentialité / CGU / CGV
- * récupèrent automatiquement les bonnes valeurs.
+ * Source de vérité unique pour les pages Mentions légales,
+ * Politique de confidentialité, CGU et CGV.
  *
- * Source de vérité unique : si tu changes d'adresse, de SIRET ou
- * de médiateur, tu ne modifies qu'ici.
+ * Si tu changes d'adresse, de SIRET, de médiateur, etc.,
+ * tu ne modifies qu'ici, toutes les pages se mettent à jour.
  */
 
 export const LEGAL_INFO = {
@@ -17,11 +15,11 @@ export const LEGAL_INFO = {
     tradeName: 'JavaChrist',
     appName: 'AntiGaspi',
     legalForm: 'Entreprise Individuelle (EI)',
-    siret: '[33859331200030]',
+    siret: '338 593 312 00030',
     rcs: null,
     capital: null,
     director: 'Christian GROHENS',
-    address: '[5 rue Maurice Fonvieille 31120 Portet-sur-Garonne]',
+    address: '5 rue Maurice Fonvieille, 31120 Portet-sur-Garonne, France',
     contactEmail: 'support@javachrist.fr',
     website: 'https://javachrist.fr',
     appUrl: 'https://anti-gaspi.vercel.app',
@@ -107,16 +105,10 @@ export const LEGAL_INFO = {
   },
 
   // -------- Médiation de la consommation (obligatoire B2C en France) --------
-  // À COMPLÉTER : tu dois souscrire à un médiateur de la consommation pour
-  // pouvoir vendre légalement à des particuliers. Choix populaires :
-  //   - FEVAD (e-commerce)            → https://www.mediateurfevad.fr/
-  //   - CMAP                          → https://www.cmap.fr/
-  //   - Médiateur du e-commerce       → https://www.mediateurfnac.fr/
-  // Une fois inscrit, remplis ces champs.
   mediator: {
-    name: '[Médiation Consommation Développement]',
-    address: '[3 rue J. Constant Milleret 42000 Saint-Etienne]',
-    website: '[https://www.medconsodev.eu]',
+    name: 'Médiation Consommation Développement (MCD)',
+    address: '3 rue J. Constant Milleret, 42000 Saint-Étienne, France',
+    website: 'https://www.medconsodev.eu',
   },
 
   // -------- Dates --------
