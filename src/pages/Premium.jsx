@@ -16,6 +16,7 @@ import Button from '../components/ui/Button.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useSubscription } from '../hooks/useSubscription.js'
+import { trackEvent, Events } from '../lib/analytics.js'
 
 const NBSP = '\u00a0'
 
@@ -91,6 +92,7 @@ export default function Premium() {
     setBusy(true)
     try {
       const { checkout_url } = await subscribe()
+      trackEvent(Events.PremiumStarted)
       window.location.href = checkout_url
     } catch (err) {
       const message =
@@ -104,6 +106,7 @@ export default function Premium() {
     setBusy(true)
     try {
       await cancel()
+      trackEvent(Events.PremiumCanceled)
       toast.success(
         'Abonnement annulé. Tu gardes Premium jusqu’à la fin de la période payée.',
       )

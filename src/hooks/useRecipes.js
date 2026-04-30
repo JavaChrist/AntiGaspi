@@ -8,6 +8,7 @@ import {
   saveRecipe,
   toggleFavorite,
 } from '../services/recipes.js'
+import { trackEvent, Events } from '../lib/analytics.js'
 
 /**
  * Hook AntiGaspi — recettes IA.
@@ -99,6 +100,12 @@ export function useRecipes() {
           isPremium: !!recipe.quota.is_premium,
         })
       }
+      trackEvent(Events.RecipeGenerated, {
+        ingredients_count: Array.isArray(ingredients) ? ingredients.length : 0,
+        servings: servings || 2,
+        difficulty: difficulty || 'easy',
+        vegetarian: vegetarian ? 'yes' : 'no',
+      })
       return recipe
     },
     [],
@@ -117,6 +124,9 @@ export function useRecipes() {
   const favorite = useCallback(async (id, isFav) => {
     const updated = await toggleFavorite(id, isFav)
     setRecipes((prev) => prev.map((r) => (r.id === id ? updated : r)))
+    if (isFav) {
+      trackEvent(Events.RecipeFavorited)
+    }
     return updated
   }, [])
 

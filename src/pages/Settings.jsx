@@ -19,6 +19,7 @@ import { useAuth } from '../contexts/AuthContext.jsx'
 import { useUserSettings } from '../hooks/useUserSettings.js'
 import { supabase } from '../lib/supabase.js'
 import { restartOnboarding } from '../components/onboarding/OnboardingTour.jsx'
+import { trackEvent, Events } from '../lib/analytics.js'
 
 const NOTIFY_DAYS_OPTIONS = [1, 2, 3, 5, 7, 14]
 
@@ -153,20 +154,51 @@ export default function Settings() {
     }
   }
 
+  // -------------- Helper invoke avec extraction du vrai message d'erreur --------------
+  const invokeFunction = async (slug) => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    if (!session?.access_token) {
+      throw new Error('Session expirée. Reconnectez-vous.')
+    }
+
+    const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${slug}`
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+      },
+    })
+
+    if (!response.ok) {
+      let message = `Erreur ${response.status}`
+      try {
+        const body = await response.json()
+        if (body?.error) message = body.error
+        else if (body?.message) message = body.message
+      } catch {
+        try {
+          const text = await response.text()
+          if (text) message = text
+        } catch {
+          /* ignore */
+        }
+      }
+      throw new Error(message)
+    }
+
+    return response
+  }
+
   // -------------- Export RGPD --------------
   const handleExport = async () => {
     setExporting(true)
     try {
-      const { data, error } = await supabase.functions.invoke('export-user-data')
-      if (error) throw error
-
-      const payload =
-        data instanceof Blob
-          ? await data.text()
-          : typeof data === 'string'
-            ? data
-            : JSON.stringify(data, null, 2)
-      const blob = new Blob([payload], { type: 'application/json' })
+      const response = await invokeFunction('export-user-data')
+      const blob = await response.blob()
 
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -176,6 +208,7 @@ export default function Settings() {
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
+      trackEvent(Events.DataExported)
       toast.success('Vos données ont été exportées')
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Erreur lors de l\u2019export'
@@ -189,8 +222,8 @@ export default function Settings() {
   const handleDelete = async () => {
     setDeleting(true)
     try {
-      const { error } = await supabase.functions.invoke('delete-user-account')
-      if (error) throw error
+      await invokeFunction('delete-user-account')
+      trackEvent(Events.AccountDeleted)
       toast.success('Votre compte a été supprimé')
       await signOut()
     } catch (e) {

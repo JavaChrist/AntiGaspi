@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import Button from '../components/ui/Button.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { supabase } from '../lib/supabase.js'
+import { trackEvent, Events } from '../lib/analytics.js'
 
 export default function InviteAccept() {
   const { token } = useParams()
@@ -39,6 +40,7 @@ export default function InviteAccept() {
       if (data?.error) throw new Error(data.error)
       setHouseholdId(data?.household_id ?? null)
       setStatus('success')
+      trackEvent(Events.HouseholdJoined)
       toast.success('Bienvenue dans le foyer\u00a0!')
     } catch (err) {
       const message =

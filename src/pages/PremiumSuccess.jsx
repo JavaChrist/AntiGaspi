@@ -5,6 +5,7 @@ import { Crown, Loader2, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import Button from '../components/ui/Button.jsx'
 import { useSubscription } from '../hooks/useSubscription.js'
+import { trackEvent, Events } from '../lib/analytics.js'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -24,8 +25,13 @@ export default function PremiumSuccess() {
   const [phase, setPhase] = useState('checking')
   const startedRef = useRef(false)
 
+  const trackedRef = useRef(false)
   useEffect(() => {
     if (isPremium) {
+      if (!trackedRef.current) {
+        trackedRef.current = true
+        trackEvent(Events.PremiumActivated)
+      }
       const t = setTimeout(() => navigate('/premium', { replace: true }), 1500)
       return () => clearTimeout(t)
     }

@@ -90,10 +90,72 @@ async function removeOrphanCaches() {
 }
 
 /**
+ * Purge proactivement les sessions Supabase mortes du localStorage.
+ *
+ * Quand un refresh token est expiré ou révoqué côté serveur (ex : redémarrage
+ * du projet Supabase, rotation de clés, déploiement…), Supabase tente
+ * automatiquement un /token?grant_type=refresh_token au boot et logge
+ * "Invalid Refresh Token: Refresh Token Not Found" dans la console.
+ *
+ * Cette fonction supprime les clés `sb-*-auth-token` dont la session
+ * est manifestement expirée depuis plus de SAFE_GRACE_MS (1h), pour
+ * couper court à la tentative de refresh côté client.
+ */
+function purgeStaleSupabaseSession() {
+  if (typeof localStorage === 'undefined') return
+
+  const SAFE_GRACE_SECONDS = 60 * 60 // 1h
+  const now = Math.floor(Date.now() / 1000)
+
+  try {
+    const keysToCheck = []
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i)
+      if (key && /^sb-.*-auth-token$/.test(key)) {
+        keysToCheck.push(key)
+      }
+    }
+
+    keysToCheck.forEach((key) => {
+      const raw = localStorage.getItem(key)
+      if (!raw) return
+      try {
+        const parsed = JSON.parse(raw)
+        const expiresAt =
+          parsed?.expires_at ??
+          parsed?.currentSession?.expires_at ??
+          parsed?.session?.expires_at
+        if (typeof expiresAt === 'number' && expiresAt + SAFE_GRACE_SECONDS < now) {
+          if (import.meta.env.DEV) {
+            console.warn(
+              '[boot-cleanup] purge stale supabase session:',
+              key,
+              'expired',
+              now - expiresAt,
+              's ago',
+            )
+          }
+          localStorage.removeItem(key)
+        }
+      } catch {
+        // JSON corrompu → on supprime, c'est plus sûr
+        localStorage.removeItem(key)
+      }
+    })
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.warn('[boot-cleanup] auth purge failed:', err?.message || err)
+    }
+  }
+}
+
+/**
  * À appeler une fois, avant le mount React.
  * Ne bloque jamais le démarrage : tout tourne en background.
  */
 export function runBootCleanup() {
+  // Sync, rapide : éviter que Supabase essaie de refresh un token mort
+  purgeStaleSupabaseSession()
   // Fire-and-forget : on n'attend pas, l'app démarre normalement
   unregisterOrphanServiceWorkers()
   removeOrphanCaches()

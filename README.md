@@ -59,6 +59,101 @@ npm run dev        # http://localhost:5173
 
 ---
 
+## 📊 Analytics — Plausible
+
+Plausible est intégré pour mesurer l'usage **sans cookie ni donnée personnelle** (conforme RGPD, pas de bandeau cookie nécessaire).
+
+### Intégration
+
+Le script Plausible (avec token unique au site) est inséré directement dans `index.html` :
+
+```html
+<script async src="https://plausible.io/js/pa-XXXXXXXXXXXXX.js"></script>
+<script>
+  window.plausible = window.plausible || function () {
+    (plausible.q = plausible.q || []).push(arguments)
+  }
+  plausible.init = plausible.init || function (i) { plausible.o = i || {} }
+  plausible.init()
+</script>
+```
+
+- Le script détecte nativement les **navigations SPA** (History API) → pas de hook React à brancher.
+- Plausible **ignore automatiquement les hits depuis `localhost`** → pas de pollution en dev.
+- Aucune variable d'environnement requise.
+
+Pour migrer vers un autre site Plausible (ex : changement de domaine), remplacer simplement le `pa-XXXXX.js` par celui fourni par plausible.io dans `index.html`.
+
+### Events suivis
+
+| Event | Déclenché quand… |
+|-------|-------------------|
+| `signup` | Création de compte |
+| `login` | Connexion réussie |
+| `product_added` | Produit ajouté au frigo (props : `from_barcode`, `category`) |
+| `recipe_generated` | Recette IA générée (props : `vegetarian`, `servings`, `difficulty`) |
+| `recipe_favorited` | Recette mise en favori |
+| `premium_started` | Clic sur S'abonner (avant Mollie) |
+| `premium_activated` | Webhook Mollie a confirmé le paiement |
+| `premium_canceled` | Annulation d'abonnement |
+| `household_invited` | Invitation foyer envoyée |
+| `household_joined` | Invitation acceptée |
+| `data_exported` | Export RGPD téléchargé |
+| `account_deleted` | Compte supprimé |
+
+Le catalogue est centralisé dans `src/lib/analytics.js` (constante `Events`).
+
+### Goals Plausible recommandés
+
+Dans le dashboard Plausible, créer ces goals pour suivre la conversion :
+
+- `signup` → inscription
+- `premium_started` → début de checkout
+- `premium_activated` → conversion réelle ($)
+
+Cela permet de calculer un **funnel** : visiteurs → inscriptions → checkout → premium activé.
+
+---
+
+## 🌐 Domaine de production
+
+Pour le lancement, basculer de `anti-gaspi.vercel.app` vers un vrai domaine renforce la confiance (paiements Mollie, partage de liens, image de marque).
+
+### Étapes
+
+1. **Acheter / réserver le domaine** (recommandé : `antigaspi.javachrist.fr` en sous-domaine, ou un domaine dédié `antigaspi.app`).
+
+2. **Vercel → Project Settings → Domains** : ajouter le domaine.
+   - Vercel donne soit un enregistrement `A` (apex), soit un `CNAME` (sous-domaine).
+   - Configurer chez ton registrar DNS.
+
+3. **Mettre à jour les variables d'env Vercel** :
+   ```bash
+   VITE_APP_URL=https://antigaspi.javachrist.fr
+   VITE_PLAUSIBLE_DOMAIN=antigaspi.javachrist.fr
+   ```
+
+4. **Mollie webhook** : dans le dashboard Mollie, mettre à jour l'URL du webhook (`https://<projet>.supabase.co/functions/v1/mollie-webhook` reste OK, mais reconfigurer la `redirectUrl` dans `mollie-create-subscription` si elle pointait sur Vercel).
+
+5. **Resend SPF / DKIM** :
+   - Si tu utilises `noreply@javachrist.fr` : SPF/DKIM déjà configurés sur le domaine principal.
+   - Si tu passes à `noreply@antigaspi.app` : ajouter les enregistrements TXT DNS fournis par Resend (Settings → Domains → Verify).
+
+6. **Plausible** : créer un nouveau site avec le bon domaine (ou renommer l'existant).
+
+7. **CSP** : aucun changement, déjà permissif sur les sous-domaines.
+
+8. **Bascule Mollie test → live** :
+   - Dans Mollie Dashboard, activer le mode Live (vérification d'identité requise).
+   - Récupérer la nouvelle clé `live_xxx` et l'injecter dans les secrets Supabase :
+     ```bash
+     supabase secrets set MOLLIE_API_KEY=live_xxxxxxxxxxxxxxxx
+     ```
+
+9. **Smoke test** : se créer un compte sur le nouveau domaine, ajouter un produit, générer une recette, souscrire avec une vraie carte de test à 1 €, vérifier la réception webhook.
+
+---
+
 ## 🗂️ Structure cible
 
 ```

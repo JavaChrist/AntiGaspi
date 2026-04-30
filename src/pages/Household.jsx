@@ -18,6 +18,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useHousehold } from '../hooks/useHousehold.js'
 import { useSubscription } from '../hooks/useSubscription.js'
+import { trackEvent, Events } from '../lib/analytics.js'
 
 function CopyButton({ value }) {
   const [copied, setCopied] = useState(false)
@@ -208,6 +209,9 @@ export default function Household() {
     try {
       const result = await inviteMember(email.trim().toLowerCase())
       setEmail('')
+      trackEvent(Events.HouseholdInvited, {
+        email_sent: result?.email_sent ? 'yes' : 'no',
+      })
       if (result?.email_sent) {
         toast.success(`Invitation envoyée à ${result.invitation.email}`)
       } else {

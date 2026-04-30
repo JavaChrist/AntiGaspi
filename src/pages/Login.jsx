@@ -7,6 +7,7 @@ import Input from '../components/ui/Input.jsx'
 import PasswordInput from '../components/ui/PasswordInput.jsx'
 import Button from '../components/ui/Button.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
+import { trackEvent, Events } from '../lib/analytics.js'
 
 /**
  * Page de connexion — style KeyBox.
@@ -32,6 +33,7 @@ export default function Login() {
     setLoading(true)
     try {
       await signIn(email, password)
+      trackEvent(Events.Login)
       toast.success('Connexion réussie')
       navigate(redirectTo, { replace: true })
     } catch (err) {

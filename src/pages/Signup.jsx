@@ -7,6 +7,7 @@ import Input from '../components/ui/Input.jsx'
 import PasswordInput from '../components/ui/PasswordInput.jsx'
 import Button from '../components/ui/Button.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
+import { trackEvent, Events } from '../lib/analytics.js'
 
 export default function Signup() {
   const navigate = useNavigate()
@@ -36,6 +37,7 @@ export default function Signup() {
     setLoading(true)
     try {
       await signUp(email, password)
+      trackEvent(Events.Signup)
       toast.success('Compte créé ! Vérifiez votre email pour confirmer.')
       navigate(
         safeRedirect

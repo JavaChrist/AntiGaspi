@@ -19,6 +19,23 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
 }
 
+// Helper : sélectionne en ignorant les tables inexistantes
+async function safeSelect(supabase, table, query) {
+  try {
+    const builder = supabase.from(table).select('*')
+    const { data, error } = await query(builder)
+    if (error) {
+      // Tolère silencieusement les tables manquantes
+      console.warn(`[export-user-data] ${table} skipped:`, error.message)
+      return []
+    }
+    return data ?? []
+  } catch (e) {
+    console.warn(`[export-user-data] ${table} threw:`, e?.message)
+    return []
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -26,7 +43,12 @@ serve(async (req) => {
 
   try {
     const authHeader = req.headers.get('Authorization')
-    if (!authHeader) throw new Error('Non authentifié')
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: 'Non authentifié — token manquant' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 },
+      )
+    }
 
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -38,29 +60,42 @@ serve(async (req) => {
       data: { user },
       error: authError,
     } = await supabase.auth.getUser()
-    if (authError || !user) throw new Error('Non authentifié')
 
-    const { data: settings } = await supabase
-      .from('user_settings')
-      .select('*')
-      .eq('user_id', user.id)
-      .maybeSingle()
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Non authentifié — session invalide' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 },
+      )
+    }
 
-    const { data: memberships } = await supabase
-      .from('household_members')
-      .select('household_id, role, joined_at')
-      .eq('user_id', user.id)
+    // Settings utilisateur
+    let settings = null
+    try {
+      const { data } = await supabase
+        .from('user_settings')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle()
+      settings = data ?? null
+    } catch (e) {
+      console.warn('[export-user-data] user_settings:', e?.message)
+    }
 
-    const householdIds = (memberships ?? []).map((m) => m.household_id)
+    // Memberships
+    const memberships = await safeSelect(supabase, 'household_members', (q) =>
+      q.eq('user_id', user.id),
+    )
+    const householdIds = memberships.map((m) => m.household_id).filter(Boolean)
 
-    const { data: households } = householdIds.length
-      ? await supabase.from('households').select('*').in('id', householdIds)
-      : { data: [] }
+    // Households
+    const households = householdIds.length
+      ? await safeSelect(supabase, 'households', (q) => q.in('id', householdIds))
+      : []
 
+    // Tables liées au household
     const fetchByHousehold = async (table) => {
       if (!householdIds.length) return []
-      const { data } = await supabase.from(table).select('*').in('household_id', householdIds)
-      return data ?? []
+      return safeSelect(supabase, table, (q) => q.in('household_id', householdIds))
     }
 
     const [products, recipes, shoppingItems] = await Promise.all([
@@ -69,17 +104,16 @@ serve(async (req) => {
       fetchByHousehold('shopping_items'),
     ])
 
-    const [{ data: quotas }, { data: subscriptions }] = await Promise.all([
-      supabase.from('usage_quotas').select('*').eq('user_id', user.id),
-      supabase.from('subscriptions').select('*').eq('user_id', user.id),
+    // Quotas + abonnements
+    const [quotas, subscriptions] = await Promise.all([
+      safeSelect(supabase, 'usage_quotas', (q) => q.eq('user_id', user.id)),
+      safeSelect(supabase, 'subscriptions', (q) => q.eq('user_id', user.id)),
     ])
 
-    const { data: auditLog } = await supabase
-      .from('audit_log')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(500)
+    // Audit log (optionnel — la table peut ne pas exister selon les migrations appliquées)
+    const auditLog = await safeSelect(supabase, 'audit_log', (q) =>
+      q.eq('user_id', user.id).order('created_at', { ascending: false }).limit(500),
+    )
 
     const exportData = {
       meta: {
@@ -93,14 +127,14 @@ serve(async (req) => {
         created_at: user.created_at,
       },
       settings,
-      memberships: memberships ?? [],
-      households: households ?? [],
+      memberships,
+      households,
       products,
       recipes,
       shopping_items: shoppingItems,
-      usage_quotas: quotas ?? [],
-      subscriptions: subscriptions ?? [],
-      audit_log: auditLog ?? [],
+      usage_quotas: quotas,
+      subscriptions,
+      audit_log: auditLog,
     }
 
     return new Response(JSON.stringify(exportData, null, 2), {
@@ -112,9 +146,12 @@ serve(async (req) => {
       status: 200,
     })
   } catch (err) {
+    console.error('[export-user-data] fatal:', err)
     return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Erreur' }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 },
+      JSON.stringify({
+        error: err instanceof Error ? err.message : 'Erreur interne',
+      }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 },
     )
   }
 })

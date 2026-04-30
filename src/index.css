@@ -9,6 +9,23 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* Empêche tout débordement horizontal global (mobile sans flottement latéral) */
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  /* Sécurité : aucun élément ne doit forcer la largeur du viewport au-delà */
+  img,
+  video,
+  canvas,
+  iframe,
+  table,
+  pre {
+    max-width: 100%;
+  }
+
   body {
     @apply bg-light-base text-gray-900 transition-colors duration-300;
   }

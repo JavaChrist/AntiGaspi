@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../contexts/AuthContext.jsx'
+import { trackEvent, Events } from '../lib/analytics.js'
 
 /**
  * Hook de gestion du frigo AntiGaspi.
@@ -337,6 +338,11 @@ export function useFridge() {
       setRawProducts((prev) => {
         if (prev.some((p) => p.id === inserted.id)) return prev
         return [...prev, inserted]
+      })
+
+      trackEvent(Events.ProductAdded, {
+        from_barcode: payload.barcode ? 'yes' : 'no',
+        category: payload.category || 'unspecified',
       })
 
       return inserted

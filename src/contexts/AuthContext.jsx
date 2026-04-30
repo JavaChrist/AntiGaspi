@@ -21,7 +21,6 @@ export function AuthProvider({ children }) {
       try {
         const { data, error } = await supabase.auth.getSession()
         if (error) {
-          // Refresh token invalide / expiré → signOut local pour purger le localStorage
           if (import.meta.env.DEV) {
             console.warn('[auth] session invalid, clearing local state:', error.message)
           }
@@ -56,9 +55,43 @@ export function AuthProvider({ children }) {
       setUser(newSession?.user ?? null)
     })
 
+    /**
+     * Filet de sécurité : Supabase tente parfois un refresh
+     * automatique en arrière-plan (timer interne `_recoverAndRefresh`)
+     * dont l'erreur "Invalid Refresh Token" est jetée hors de notre
+     * try/catch. On capte le rejet non géré et on purge proprement.
+     */
+    const handleRejection = (event) => {
+      const reason = event?.reason
+      const message =
+        reason instanceof Error
+          ? reason.message
+          : typeof reason === 'string'
+            ? reason
+            : reason?.message || ''
+
+      if (
+        typeof message === 'string' &&
+        /Invalid Refresh Token|Refresh Token Not Found/i.test(message)
+      ) {
+        event.preventDefault?.()
+        if (import.meta.env.DEV) {
+          console.warn('[auth] caught stale refresh rejection, signing out')
+        }
+        supabase.auth.signOut().catch(() => {})
+        if (mounted) {
+          setSession(null)
+          setUser(null)
+        }
+      }
+    }
+
+    window.addEventListener('unhandledrejection', handleRejection)
+
     return () => {
       mounted = false
       subscription.unsubscribe()
+      window.removeEventListener('unhandledrejection', handleRejection)
     }
   }, [])
 
