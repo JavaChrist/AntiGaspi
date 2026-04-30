@@ -20,6 +20,7 @@ import Button from '../components/ui/Button.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import ProductCard from '../components/fridge/ProductCard.jsx'
 import EditProductModal from '../components/fridge/EditProductModal.jsx'
+import PartialActionModal from '../components/fridge/PartialActionModal.jsx'
 import { cn } from '../lib/utils.js'
 
 const STATS_ACCENTS = {
@@ -269,13 +270,20 @@ export default function Dashboard() {
     error,
     refresh,
     updateProduct,
-    removeProduct,
+    consumeOne,
+    disposeOne,
+    consumePartial,
+    disposePartial,
+    markConsumed,
+    markDisposed,
   } = useFridge()
 
   const [editTarget, setEditTarget] = useState(null)
-  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [disposeTarget, setDisposeTarget] = useState(null)
+  const [partialTarget, setPartialTarget] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [removing, setRemoving] = useState(false)
+  const [disposing, setDisposing] = useState(false)
+  const [partialLoading, setPartialLoading] = useState(false)
 
   // Toast d'erreur déclenché à chaque nouvelle erreur, avec action "Réessayer".
   // Ne se redéclenche pas tant que la même référence d'erreur reste.
@@ -305,19 +313,98 @@ export default function Dashboard() {
     }
   }
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return
-    setRemoving(true)
+  // Action rapide "Consommé" : 1 unité si quantity > 1, sinon solde le produit.
+  const handleConsume = async (product) => {
+    const qtyRemaining = Number(product.quantity) || 0
+    const isPartial = qtyRemaining > 1
     try {
-      await removeProduct(deleteTarget.id)
-      toast.success(`${deleteTarget.name} supprimé`)
-      setDeleteTarget(null)
+      const updated = isPartial
+        ? await consumeOne(product.id)
+        : await markConsumed(product.id)
+      const allGone = !updated || updated.status !== 'active'
+      toast.success(
+        isPartial && !allGone
+          ? `1 ${product.unit && product.unit !== 'piece' ? product.unit : 'unité'} de ${product.name} consommé`
+          : `${product.name} consommé`,
+        {
+          description: allGone
+            ? 'Belle action anti-gaspi !'
+            : `Reste : ${updated.quantity} ${product.unit && product.unit !== 'piece' ? product.unit : updated.quantity > 1 ? 'unités' : 'unité'}`,
+        },
+      )
     } catch (err) {
-      toast.error('Impossible de supprimer', {
+      toast.error('Impossible de marquer comme consommé', {
+        description: err?.message || 'Erreur inconnue',
+      })
+    }
+  }
+
+  // Click sur "Jeté" → si quantity > 1, on demande confirmation + jette 1 unité.
+  // Si quantity == 1, on ouvre le ConfirmDialog standard pour solder le produit.
+  const handleDisposeClick = (product) => {
+    setDisposeTarget(product)
+  }
+
+  const handleConfirmDispose = async () => {
+    if (!disposeTarget) return
+    const qtyRemaining = Number(disposeTarget.quantity) || 0
+    const isPartial = qtyRemaining > 1
+    setDisposing(true)
+    try {
+      const updated = isPartial
+        ? await disposeOne(disposeTarget.id)
+        : await markDisposed(disposeTarget.id)
+      const allGone = !updated || updated.status !== 'active'
+      toast.info(
+        isPartial && !allGone
+          ? `1 ${disposeTarget.unit && disposeTarget.unit !== 'piece' ? disposeTarget.unit : 'unité'} jetée`
+          : `${disposeTarget.name} jeté`,
+        {
+          description: allGone
+            ? 'On essaiera de mieux le sauver la prochaine fois.'
+            : `Reste : ${updated.quantity}`,
+        },
+      )
+      setDisposeTarget(null)
+    } catch (err) {
+      toast.error('Impossible de marquer comme jeté', {
         description: err?.message || 'Erreur inconnue',
       })
     } finally {
-      setRemoving(false)
+      setDisposing(false)
+    }
+  }
+
+  // Modale "Combien ?" — quantité custom + choix consommé/jeté
+  const handlePartialSubmit = async (productId, qty, mode) => {
+    setPartialLoading(true)
+    try {
+      const updated =
+        mode === 'consumed'
+          ? await consumePartial(productId, qty)
+          : await disposePartial(productId, qty)
+      const allGone = !updated || updated.status !== 'active'
+      const product = partialTarget
+      const unitLabel =
+        product?.unit && product.unit !== 'piece'
+          ? product.unit
+          : qty > 1
+            ? 'unités'
+            : 'unité'
+      const verbe = mode === 'consumed' ? 'consommé(s)' : 'jeté(s)'
+      const toaster = mode === 'consumed' ? toast.success : toast.info
+      toaster(`${qty} ${unitLabel} ${verbe}`, {
+        description: allGone
+          ? `${product?.name ?? 'Produit'} retiré du frigo.`
+          : `Reste : ${updated.quantity}`,
+      })
+      setPartialTarget(null)
+    } catch (err) {
+      toast.error('Action impossible', {
+        description: err?.message || 'Erreur inconnue',
+      })
+    } finally {
+      setPartialLoading(false)
     }
   }
 
@@ -424,7 +511,9 @@ export default function Dashboard() {
                 <ProductCard
                   product={product}
                   onEdit={setEditTarget}
-                  onDelete={setDeleteTarget}
+                  onConsume={handleConsume}
+                  onDispose={handleDisposeClick}
+                  onPartial={setPartialTarget}
                 />
               </div>
             ))}
@@ -441,18 +530,33 @@ export default function Dashboard() {
       />
 
       <ConfirmDialog
-        isOpen={!!deleteTarget}
-        onClose={() => !removing && setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
-        title="Supprimer ce produit ?"
+        isOpen={!!disposeTarget}
+        onClose={() => !disposing && setDisposeTarget(null)}
+        onConfirm={handleConfirmDispose}
+        title={
+          disposeTarget && Number(disposeTarget.quantity) > 1
+            ? `Jeter 1 ${disposeTarget.unit && disposeTarget.unit !== 'piece' ? disposeTarget.unit : 'unité'} ?`
+            : 'Marquer comme jeté ?'
+        }
         message={
-          deleteTarget
-            ? `« ${deleteTarget.name} » sera retiré définitivement de ton frigo.`
+          disposeTarget
+            ? Number(disposeTarget.quantity) > 1
+              ? `Une unité de « ${disposeTarget.name} » comptera comme gaspillage. Pour jeter une quantité différente, utilise le bouton « … ».`
+              : `« ${disposeTarget.name} » comptera comme gaspillage dans tes statistiques. Si tu l'as consommé, utilise plutôt le bouton vert.`
             : ''
         }
-        confirmText="Supprimer"
+        confirmText="Oui, jeté"
         variant="danger"
-        loading={removing}
+        loading={disposing}
+      />
+
+      <PartialActionModal
+        isOpen={!!partialTarget}
+        product={partialTarget}
+        defaultMode="consumed"
+        onClose={() => !partialLoading && setPartialTarget(null)}
+        onSubmit={handlePartialSubmit}
+        loading={partialLoading}
       />
     </>
   )

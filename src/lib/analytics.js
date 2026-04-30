@@ -42,6 +42,8 @@ export const Events = {
   Signup: 'signup',
   Login: 'login',
   ProductAdded: 'product_added',
+  ProductConsumed: 'product_consumed',
+  ProductDisposed: 'product_disposed',
   RecipeGenerated: 'recipe_generated',
   RecipeFavorited: 'recipe_favorited',
   ShoppingItemAdded: 'shopping_item_added',

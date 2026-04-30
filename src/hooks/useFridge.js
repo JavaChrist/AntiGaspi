@@ -79,7 +79,15 @@ const UPDATABLE_FIELDS = [
   'image_url',
   'nutriscore',
   'notes',
+  'weight_g',
+  'price_eur',
 ]
+
+// Valeurs par défaut pour les statistiques anti-gaspi quand l'utilisateur
+// n'a rien renseigné. Volontairement modestes : 250 g et 2,50 €
+// = équivalent d'un yaourt / d'une portion de fruits.
+export const DEFAULT_WEIGHT_G = 250
+export const DEFAULT_PRICE_EUR = 2.5
 
 /**
  * Nombre de jours entre aujourd'hui et la DLC (négatif si dépassée)
@@ -124,6 +132,7 @@ async function fetchProductsByHousehold(householdId) {
     .from('products')
     .select('*')
     .eq('household_id', householdId)
+    .eq('status', 'active')
     .order('expiry_date', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false })
   if (error) throw error
@@ -291,6 +300,7 @@ export function useFridge() {
       if (!householdId) throw new Error('Aucun frigo actif')
       if (!data?.name?.trim()) throw new Error('Le nom du produit est requis')
 
+      const initialQuantity = Number(data.quantity ?? 1) || 1
       const payload = {
         household_id: householdId,
         user_id: userId,
@@ -298,13 +308,18 @@ export function useFridge() {
         barcode: data.barcode ?? null,
         brand: data.brand ?? null,
         category: data.category ?? null,
-        quantity: data.quantity ?? 1,
+        quantity: initialQuantity,
+        // Sert au calcul des parts kg/€ lors d'une consommation partielle
+        initial_quantity: initialQuantity,
         unit: data.unit ?? 'piece',
         expiry_date: data.expiry_date ?? null,
         opened_date: data.opened_date ?? null,
         image_url: data.image_url ?? null,
         nutriscore: data.nutriscore ?? null,
         notes: data.notes ?? null,
+        // Estimations pour les stats anti-gaspi (override-ables côté UI)
+        weight_g: data.weight_g ?? DEFAULT_WEIGHT_G,
+        price_eur: data.price_eur ?? DEFAULT_PRICE_EUR,
       }
 
       const { data: inserted, error: insertErr } = await supabase
@@ -398,6 +413,80 @@ export function useFridge() {
     setRawProducts((prev) => prev.filter((p) => p.id !== id))
   }, [])
 
+  /**
+   * Enregistre une consommation/disposition (partielle ou totale) via la RPC
+   * `record_product_event`. La RPC :
+   *   - décrémente products.quantity
+   *   - insère une ligne dans product_events (historique pour les stats)
+   *   - passe le produit à `consumed` / `disposed` quand quantity arrive à 0
+   *
+   * Si `quantity` est null/omis, on consomme/jette TOUT ce qui reste.
+   *
+   * @param {string} id
+   * @param {'consumed'|'disposed'} eventType
+   * @param {number|null} [quantity]
+   */
+  const recordEvent = useCallback(async (id, eventType, quantity = null) => {
+    if (!id) throw new Error('id du produit manquant')
+    if (eventType !== 'consumed' && eventType !== 'disposed') {
+      throw new Error('Type d\u2019event invalide')
+    }
+
+    const { data: updated, error: rpcErr } = await supabase.rpc(
+      'record_product_event',
+      {
+        p_product_id: id,
+        p_event_type: eventType,
+        p_quantity: quantity,
+      },
+    )
+
+    if (rpcErr) {
+      if (import.meta.env.DEV) {
+        console.warn('[useFridge] recordEvent failed:', rpcErr.message)
+      }
+      throw rpcErr
+    }
+
+    // Si le produit a été soldé (status != active) → on le retire.
+    // Sinon on met à jour la quantity restante en place.
+    setRawProducts((prev) => {
+      if (!updated) return prev
+      if (updated.status !== 'active') {
+        return prev.filter((p) => p.id !== id)
+      }
+      return prev.map((p) => (p.id === id ? updated : p))
+    })
+
+    const eventName =
+      eventType === 'consumed' ? Events.ProductConsumed : Events.ProductDisposed
+    trackEvent(eventName, {
+      category: updated?.category || 'unspecified',
+      had_expiry: updated?.expiry_date ? 'yes' : 'no',
+      partial: quantity !== null && quantity !== undefined ? 'yes' : 'no',
+    })
+
+    return updated
+  }, [])
+
+  // Actions rapides "1 unité" — utilisées par les boutons par défaut sur les produits par lot
+  const consumeOne = useCallback((id) => recordEvent(id, 'consumed', 1), [recordEvent])
+  const disposeOne = useCallback((id) => recordEvent(id, 'disposed', 1), [recordEvent])
+
+  // Actions partielles avec quantité custom (modale "Combien ?")
+  const consumePartial = useCallback(
+    (id, qty) => recordEvent(id, 'consumed', qty),
+    [recordEvent],
+  )
+  const disposePartial = useCallback(
+    (id, qty) => recordEvent(id, 'disposed', qty),
+    [recordEvent],
+  )
+
+  // Actions "tout" — solde le produit en une fois
+  const markConsumed = useCallback((id) => recordEvent(id, 'consumed', null), [recordEvent])
+  const markDisposed = useCallback((id) => recordEvent(id, 'disposed', null), [recordEvent])
+
   const products = useMemo(() => {
     return rawProducts
       .map(decorateProduct)
@@ -436,6 +525,12 @@ export function useFridge() {
     addProduct,
     updateProduct,
     removeProduct,
+    consumeOne,
+    disposeOne,
+    consumePartial,
+    disposePartial,
+    markConsumed,
+    markDisposed,
     refresh,
   }
 }

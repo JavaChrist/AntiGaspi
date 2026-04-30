@@ -8,6 +8,9 @@ import {
   ShoppingCart,
   Sparkles,
   Star,
+  Leaf,
+  Euro,
+  Recycle,
 } from 'lucide-react'
 import {
   ResponsiveContainer,
@@ -159,11 +162,22 @@ export default function Stats() {
   const {
     loading: statsLoading,
     kpis,
+    savings,
     dlcDistribution,
     categoriesDistribution,
     recipesByMonth,
+    savingsByMonth,
     shoppingProgress,
   } = useStats()
+
+  const eurFormatter = new Intl.NumberFormat('fr-FR', {
+    style: 'currency',
+    currency: 'EUR',
+    maximumFractionDigits: savings?.eurSaved >= 100 ? 0 : 2,
+  })
+  const kgFormatter = new Intl.NumberFormat('fr-FR', {
+    maximumFractionDigits: 2,
+  })
 
   if (!authLoading && !isAuthenticated) {
     return <UnauthenticatedLanding />
@@ -206,6 +220,60 @@ export default function Stats() {
           <StatsSkeleton />
         ) : (
           <>
+            <section
+              aria-label="Mon impact anti-gaspi"
+              className="mb-8"
+            >
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
+                <Leaf className="text-brand-500" size={20} aria-hidden="true" />
+                Mon impact anti-gaspi
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <KpiCard
+                  icon={Leaf}
+                  label="Aliments sauvés"
+                  value={`${kgFormatter.format(savings.kgSaved)} kg`}
+                  iconBg="bg-dlc-ok/15"
+                  fg="text-dlc-ok"
+                />
+                <KpiCard
+                  icon={Euro}
+                  label="Économies estimées"
+                  value={eurFormatter.format(savings.eurSaved)}
+                  iconBg="bg-brand-100 dark:bg-brand-900/30"
+                  fg="text-brand-600 dark:text-brand-400"
+                />
+                <KpiCard
+                  icon={Recycle}
+                  label="Taux d'efficacité"
+                  value={
+                    savings.efficiency === null
+                      ? '—'
+                      : `${savings.efficiency}%`
+                  }
+                  iconBg="bg-blue-100 dark:bg-blue-900/30"
+                  fg="text-blue-600 dark:text-blue-400"
+                />
+              </div>
+              {savings.consumedCount + savings.disposedCount === 0 ? (
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                  Marque tes produits comme « consommés » pour suivre tes
+                  économies. Chaque produit jeté compte aussi.
+                </p>
+              ) : (
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                  {savings.consumedCount} consommé
+                  {savings.consumedCount > 1 ? 's' : ''}
+                  {' · '}
+                  {savings.disposedCount} jeté
+                  {savings.disposedCount > 1 ? 's' : ''}
+                  {savings.kgWasted > 0
+                    ? ` · ${kgFormatter.format(savings.kgWasted)} kg gaspillés (${eurFormatter.format(savings.eurWasted)})`
+                    : ''}
+                </p>
+              )}
+            </section>
+
             <section
               className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
               aria-label="Indicateurs cl\u00e9s"
@@ -412,6 +480,73 @@ export default function Stats() {
                     </div>
                   </div>
                 </div>
+              </ChartCard>
+            </section>
+
+            <section className="mt-4" aria-label="\u00c9volution anti-gaspi">
+              <ChartCard
+                title="Évolution anti-gaspi"
+                subtitle="Kg sauvés vs kg gaspillés (6 derniers mois)"
+                empty={
+                  savingsByMonth.every(
+                    (m) => m.kgSaved === 0 && m.kgWasted === 0,
+                  )
+                    ? 'Pas encore assez de données. Marque tes produits comme « consommés » ou « jetés ».'
+                    : null
+                }
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={savingsByMonth}
+                    margin={{ top: 12, right: 8, left: -8, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke={gridColor}
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fill: axisColor, fontSize: 12 }}
+                      axisLine={{ stroke: gridColor }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      allowDecimals
+                      tick={{ fill: axisColor, fontSize: 12 }}
+                      axisLine={{ stroke: gridColor }}
+                      tickLine={false}
+                      tickFormatter={(v) => `${v} kg`}
+                    />
+                    <Tooltip
+                      cursor={{ fill: isDark ? '#26262640' : '#F3F4F640' }}
+                      contentStyle={tooltipStyle}
+                      formatter={(value, name) => [
+                        `${kgFormatter.format(value)} kg`,
+                        name,
+                      ]}
+                      labelFormatter={(label) => `Mois : ${label}`}
+                    />
+                    <Legend
+                      iconType="circle"
+                      wrapperStyle={{ color: axisColor, fontSize: 13 }}
+                    />
+                    <Bar
+                      dataKey="kgSaved"
+                      name="Sauvés"
+                      fill="#10B981"
+                      radius={[8, 8, 0, 0]}
+                      maxBarSize={36}
+                    />
+                    <Bar
+                      dataKey="kgWasted"
+                      name="Gaspillés"
+                      fill="#EF4444"
+                      radius={[8, 8, 0, 0]}
+                      maxBarSize={36}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
               </ChartCard>
             </section>
 

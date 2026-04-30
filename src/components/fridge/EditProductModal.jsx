@@ -21,6 +21,8 @@ const EMPTY_FORM = {
   unit: 'piece',
   expiry_date: '',
   notes: '',
+  weight_g: '',
+  price_eur: '',
 }
 
 /**
@@ -39,6 +41,14 @@ function productToForm(product) {
     unit: product.unit || 'piece',
     expiry_date: product.expiry_date ?? '',
     notes: product.notes ?? '',
+    weight_g:
+      product.weight_g === null || product.weight_g === undefined
+        ? ''
+        : String(product.weight_g),
+    price_eur:
+      product.price_eur === null || product.price_eur === undefined
+        ? ''
+        : String(product.price_eur),
   }
 }
 
@@ -93,6 +103,18 @@ export default function EditProductModal({
         next.expiry_date = 'Date invalide'
       }
     }
+    if (form.weight_g !== '') {
+      const w = Number(form.weight_g)
+      if (Number.isNaN(w) || w <= 0) {
+        next.weight_g = 'Poids invalide'
+      }
+    }
+    if (form.price_eur !== '') {
+      const p = Number(form.price_eur)
+      if (Number.isNaN(p) || p < 0) {
+        next.price_eur = 'Prix invalide'
+      }
+    }
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -109,6 +131,8 @@ export default function EditProductModal({
       unit: form.unit || 'piece',
       expiry_date: form.expiry_date || null,
       notes: form.notes.trim() || null,
+      weight_g: form.weight_g === '' ? null : Number(form.weight_g),
+      price_eur: form.price_eur === '' ? null : Number(form.price_eur),
     }
 
     await onSave?.(product.id, payload)
@@ -197,6 +221,39 @@ export default function EditProductModal({
           onChange={setField('expiry_date')}
           error={errors.expiry_date}
         />
+
+        <fieldset className="space-y-3 pt-2 border-t border-light-border dark:border-dark-border">
+          <legend className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
+            Estimations anti-gaspi (optionnel)
+          </legend>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Poids (g)"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="10"
+              placeholder="250"
+              value={form.weight_g}
+              onChange={setField('weight_g')}
+              error={errors.weight_g}
+            />
+            <Input
+              label="Prix estimé (€)"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.10"
+              placeholder="2.50"
+              value={form.price_eur}
+              onChange={setField('price_eur')}
+              error={errors.price_eur}
+            />
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Sert au calcul de tes économies anti-gaspi (kg sauvés / € économisés).
+          </p>
+        </fieldset>
 
         <div className="space-y-2">
           <label

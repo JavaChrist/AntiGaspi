@@ -1,4 +1,11 @@
-import { Package, Edit, Trash2, AlertTriangle } from 'lucide-react'
+import {
+  Package,
+  Edit,
+  Trash2,
+  AlertTriangle,
+  Check,
+  MoreHorizontal,
+} from 'lucide-react'
 import { cn } from '../../lib/utils.js'
 
 /**
@@ -8,10 +15,18 @@ import { cn } from '../../lib/utils.js'
  *  - dlcStatus        : 'urgent' | 'warning' | 'ok'
  *  - daysUntilExpiry  : nombre (négatif si périmé) ou null
  *
+ * Boutons :
+ *  - Consommé (vert) : si qty == 1, solde tout. Si qty > 1, action rapide -1.
+ *  - Jeté (rouge)    : idem mais avec confirmation côté parent.
+ *  - Plus (kebab)    : visible uniquement si qty > 1 → ouvre la modale partial.
+ *  - Modifier        : ouvre EditProductModal.
+ *
  * @param {object} props
  * @param {object} props.product
  * @param {(p: object) => void} [props.onEdit]
- * @param {(p: object) => void} [props.onDelete]
+ * @param {(p: object) => void} [props.onConsume]
+ * @param {(p: object) => void} [props.onDispose]
+ * @param {(p: object) => void} [props.onPartial]
  */
 
 const STATUS_BADGE_BG = {
@@ -25,9 +40,6 @@ const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
   month: '2-digit',
 })
 
-/**
- * Formate la quantité affichée (ex: "1 unité", "2 unités", "200 g")
- */
 function formatQuantity(quantity, unit) {
   if (quantity === null || quantity === undefined) return null
   if (!unit || unit === 'piece') {
@@ -36,9 +48,6 @@ function formatQuantity(quantity, unit) {
   return `${quantity} ${unit}`
 }
 
-/**
- * Texte du badge DLC selon le statut et le nombre de jours restants
- */
 function formatBadgeLabel(product) {
   const { daysUntilExpiry, expiry_date: expiryDate, dlcStatus } = product
 
@@ -68,7 +77,13 @@ function formatBadgeLabel(product) {
   return `Dans ${daysUntilExpiry} jours`
 }
 
-export default function ProductCard({ product, onEdit, onDelete }) {
+export default function ProductCard({
+  product,
+  onEdit,
+  onConsume,
+  onDispose,
+  onPartial,
+}) {
   const {
     name,
     brand,
@@ -81,10 +96,22 @@ export default function ProductCard({ product, onEdit, onDelete }) {
 
   const isExpired =
     typeof daysUntilExpiry === 'number' && daysUntilExpiry < 0
+  const numericQty = Number(quantity) || 0
+  const isMultiple = numericQty > 1
 
   const badgeBg = STATUS_BADGE_BG[dlcStatus] ?? STATUS_BADGE_BG.ok
   const badgeLabel = formatBadgeLabel(product)
   const quantityLabel = formatQuantity(quantity, unit)
+  const isPiece = !unit || unit === 'piece'
+
+  // Tooltips dynamiques : si qty > 1, le clic rapide consomme/jette 1 unité.
+  // Si qty == 1, il solde le produit.
+  const consumeTitle = isMultiple
+    ? `Consommer 1 ${isPiece ? 'unité' : unit}`
+    : 'Marquer comme consommé'
+  const disposeTitle = isMultiple
+    ? `Jeter 1 ${isPiece ? 'unité' : unit}`
+    : 'Marquer comme jeté'
 
   return (
     <article
@@ -116,9 +143,22 @@ export default function ProductCard({ product, onEdit, onDelete }) {
 
       {/* Infos produit */}
       <div className="flex-1 min-w-0">
-        <h3 className="font-semibold text-gray-900 dark:text-white truncate">
-          {name}
-        </h3>
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold text-gray-900 dark:text-white truncate">
+            {name}
+          </h3>
+          {isMultiple && (
+            <span
+              aria-label={`${numericQty} ${isPiece ? 'unités' : unit} restantes`}
+              className={cn(
+                'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0',
+                'bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300',
+              )}
+            >
+              ×{numericQty}
+            </span>
+          )}
+        </div>
         {brand && (
           <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
             {brand}
@@ -147,13 +187,14 @@ export default function ProductCard({ product, onEdit, onDelete }) {
           <span>{badgeLabel}</span>
         </span>
 
-        {(onEdit || onDelete) && (
+        {(onEdit || onConsume || onDispose || onPartial) && (
           <div className="flex items-center gap-1">
             {onEdit && (
               <button
                 type="button"
                 onClick={() => onEdit(product)}
                 aria-label={`Modifier ${name}`}
+                title="Modifier"
                 className={cn(
                   'p-2 rounded-xl transition-colors',
                   'text-gray-500 dark:text-gray-400 hover:text-brand-500',
@@ -164,19 +205,76 @@ export default function ProductCard({ product, onEdit, onDelete }) {
                 <Edit size={18} />
               </button>
             )}
-            {onDelete && (
+            {onConsume && (
               <button
                 type="button"
-                onClick={() => onDelete(product)}
-                aria-label={`Supprimer ${name}`}
+                onClick={() => onConsume(product)}
+                aria-label={
+                  isMultiple
+                    ? `Consommer 1 ${isPiece ? 'unité' : unit} de ${name}`
+                    : `Marquer ${name} comme consommé`
+                }
+                title={consumeTitle}
                 className={cn(
-                  'p-2 rounded-xl transition-colors',
+                  'p-2 rounded-xl transition-colors relative',
+                  'text-gray-500 dark:text-gray-400 hover:text-dlc-ok',
+                  'hover:bg-dlc-ok/10 dark:hover:bg-dlc-ok/20',
+                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-dlc-ok',
+                )}
+              >
+                <Check size={18} />
+                {isMultiple && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-0.5 text-[9px] font-bold text-dlc-ok bg-light-card dark:bg-dark-card rounded-full px-1 leading-none py-0.5 border border-dlc-ok/30"
+                  >
+                    −1
+                  </span>
+                )}
+              </button>
+            )}
+            {onDispose && (
+              <button
+                type="button"
+                onClick={() => onDispose(product)}
+                aria-label={
+                  isMultiple
+                    ? `Jeter 1 ${isPiece ? 'unité' : unit} de ${name}`
+                    : `Marquer ${name} comme jeté`
+                }
+                title={disposeTitle}
+                className={cn(
+                  'p-2 rounded-xl transition-colors relative',
                   'text-gray-500 dark:text-gray-400 hover:text-dlc-urgent',
                   'hover:bg-light-hover dark:hover:bg-dark-hover',
                   'focus:outline-none focus-visible:ring-2 focus-visible:ring-dlc-urgent',
                 )}
               >
                 <Trash2 size={18} />
+                {isMultiple && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-0.5 text-[9px] font-bold text-dlc-urgent bg-light-card dark:bg-dark-card rounded-full px-1 leading-none py-0.5 border border-dlc-urgent/30"
+                  >
+                    −1
+                  </span>
+                )}
+              </button>
+            )}
+            {onPartial && isMultiple && (
+              <button
+                type="button"
+                onClick={() => onPartial(product)}
+                aria-label={`Choisir une quantité personnalisée pour ${name}`}
+                title="Quantité personnalisée…"
+                className={cn(
+                  'p-2 rounded-xl transition-colors',
+                  'text-gray-500 dark:text-gray-400 hover:text-brand-500',
+                  'hover:bg-light-hover dark:hover:bg-dark-hover',
+                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                )}
+              >
+                <MoreHorizontal size={18} />
               </button>
             )}
           </div>

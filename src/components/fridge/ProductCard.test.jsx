@@ -62,9 +62,10 @@ describe('ProductCard', () => {
     expect(overlay.textContent).toMatch(/périmé/i)
   })
 
-  it('appelle onEdit et onDelete avec le produit au clic', () => {
+  it('appelle onEdit, onConsume et onDispose avec le produit au clic', () => {
     const onEdit = vi.fn()
-    const onDelete = vi.fn()
+    const onConsume = vi.fn()
+    const onDispose = vi.fn()
     const product = {
       ...baseProduct,
       dlcStatus: 'warning',
@@ -72,15 +73,24 @@ describe('ProductCard', () => {
     }
 
     render(
-      <ProductCard product={product} onEdit={onEdit} onDelete={onDelete} />,
+      <ProductCard
+        product={product}
+        onEdit={onEdit}
+        onConsume={onConsume}
+        onDispose={onDispose}
+      />,
     )
 
     fireEvent.click(screen.getByLabelText('Modifier Yaourt nature'))
-    fireEvent.click(screen.getByLabelText('Supprimer Yaourt nature'))
+    fireEvent.click(
+      screen.getByLabelText('Marquer Yaourt nature comme consommé'),
+    )
+    fireEvent.click(
+      screen.getByLabelText('Marquer Yaourt nature comme jeté'),
+    )
 
-    expect(onEdit).toHaveBeenCalledTimes(1)
     expect(onEdit).toHaveBeenCalledWith(product)
-    expect(onDelete).toHaveBeenCalledTimes(1)
-    expect(onDelete).toHaveBeenCalledWith(product)
+    expect(onConsume).toHaveBeenCalledWith(product)
+    expect(onDispose).toHaveBeenCalledWith(product)
   })
 })
