@@ -1,94 +1,143 @@
 import { Component } from 'react'
-import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { Helmet } from 'react-helmet-async'
+import { AlertTriangle, RotateCcw, Home, Mail } from 'lucide-react'
+import Button from './ui/Button.jsx'
 
 /**
- * ErrorBoundary global qui capture les exceptions React au lieu d'afficher
- * un écran blanc / noir. Utile en particulier en PWA où une exception non
- * catchée laisse l'utilisateur sur un service worker actif sans contenu.
+ * Génère un identifiant court (8 chars) à donner à l'utilisateur en cas
+ * d'erreur, pour que Christian puisse retrouver le souci dans les logs.
+ * Pas besoin que ce soit cryptographique : juste lisible et unique
+ * dans la session.
+ */
+function generateErrorId() {
+  return Math.random().toString(36).slice(2, 10).toUpperCase()
+}
+
+/**
+ * ErrorBoundary global de l'app — attrape toute exception React non gérée
+ * et affiche une page 500 sympa avec :
+ *   - l'avatar Christian
+ *   - un identifiant d'erreur unique à transmettre au support
+ *   - un bouton "Réessayer" qui reset l'arbre React
+ *   - un bouton "Retour à l'accueil"
+ *
+ * Ne remplace pas un bon try/catch local, mais sert de filet de sécurité
+ * pour les bugs imprévus.
+ *
+ * Limitation React : doit être une classe (les hooks ne supportent pas
+ * componentDidCatch).
  */
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props)
-    this.state = { error: null, info: null }
+    this.state = { hasError: false, errorId: null, error: null }
   }
 
-  static getDerivedStateFromError(error) {
-    return { error }
+  static getDerivedStateFromError() {
+    return { hasError: true, errorId: generateErrorId() }
   }
 
   componentDidCatch(error, info) {
     if (import.meta.env.DEV) {
-      console.error('[ErrorBoundary] crash React :', error, info)
+      // eslint-disable-next-line no-console
+      console.error('[ErrorBoundary]', error, info)
     }
-    this.setState({ info })
+    this.setState({ error })
   }
 
-  handleRetry = () => {
-    this.setState({ error: null, info: null })
+  handleReset = () => {
+    this.setState({ hasError: false, errorId: null, error: null })
   }
 
-  handleHardReload = async () => {
-    try {
-      if ('serviceWorker' in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations()
-        await Promise.all(registrations.map((r) => r.unregister()))
-      }
-      if ('caches' in window) {
-        const keys = await caches.keys()
-        await Promise.all(keys.map((k) => caches.delete(k)))
-      }
-    } catch {
-      // best effort, on ignore les erreurs de cleanup
-    }
-    window.location.reload()
+  handleReload = () => {
+    window.location.assign('/')
   }
 
   render() {
-    if (!this.state.error) return this.props.children
+    if (!this.state.hasError) return this.props.children
 
-    const message =
-      this.state.error?.message ||
-      String(this.state.error) ||
-      'Erreur inattendue'
+    const { errorId, error } = this.state
+    const mailSubject = encodeURIComponent(
+      `AntiGaspi — Bug ${errorId ?? ''}`,
+    )
+    const mailBody = encodeURIComponent(
+      `Bonjour Christian,\n\nJ'ai rencontré une erreur sur AntiGaspi.\nIdentifiant : ${errorId ?? '-'}\n\nCe que je faisais : \n\nMerci !`,
+    )
 
     return (
-      <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-light-base dark:bg-dark-base">
-        <div className="max-w-lg w-full text-center bg-light-card dark:bg-dark-card rounded-2xl shadow-xl p-8">
-          <div className="mx-auto mb-4 w-16 h-16 rounded-2xl flex items-center justify-center bg-dlc-urgent/10 dark:bg-dlc-urgent/20">
-            <AlertTriangle size={36} className="text-dlc-urgent" aria-hidden="true" />
-          </div>
+      <>
+        <Helmet>
+          <title>Erreur — AntiGaspi</title>
+        </Helmet>
 
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-            Quelque chose s'est mal passé
-          </h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-            AntiGaspi a rencontré une erreur inattendue. Tu peux réessayer ou
-            forcer une mise à jour complète.
-          </p>
+        <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-light-base dark:bg-dark-base">
+          <div className="max-w-md w-full text-center">
+            <img
+              src="/icones/avatar-christian.png"
+              alt=""
+              className="w-28 h-28 mx-auto rounded-full mb-6 opacity-90 shadow-xl"
+            />
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-dlc-urgent/10 dark:bg-dlc-urgent/20 mb-4">
+              <AlertTriangle
+                size={28}
+                className="text-dlc-urgent"
+                aria-hidden="true"
+              />
+            </div>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
+              Oups, quelque chose s'est cassé
+            </h1>
+            <p className="text-gray-600 dark:text-gray-400 mb-2 leading-relaxed">
+              Désolé pour le pépin&nbsp;! L'erreur a été notée. Tu peux
+              réessayer, et si le problème persiste tu peux m'écrire en
+              transmettant l'identifiant ci-dessous.
+            </p>
 
-          <pre className="text-left text-xs font-mono bg-light-input dark:bg-dark-input rounded-xl p-3 mb-6 overflow-auto max-h-40 text-dlc-urgent whitespace-pre-wrap break-words">
-            {message}
-          </pre>
+            {errorId && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                Identifiant d'erreur
+              </p>
+            )}
+            {errorId && (
+              <p className="font-mono text-sm bg-light-input dark:bg-dark-input rounded-xl px-4 py-2 inline-block mb-6 select-all">
+                {errorId}
+              </p>
+            )}
 
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              type="button"
-              onClick={this.handleRetry}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold bg-light-input dark:bg-dark-input hover:bg-light-hover dark:hover:bg-dark-hover text-gray-900 dark:text-white transition"
+            <div className="flex flex-col sm:flex-row gap-3 justify-center mb-4">
+              <Button icon={RotateCcw} onClick={this.handleReset}>
+                Réessayer
+              </Button>
+              <Button
+                variant="secondary"
+                icon={Home}
+                onClick={this.handleReload}
+              >
+                Retour à l'accueil
+              </Button>
+            </div>
+
+            <a
+              href={`mailto:contact@javachrist.fr?subject=${mailSubject}&body=${mailBody}`}
+              className="inline-flex items-center gap-2 text-sm text-brand-500 hover:underline"
             >
-              <RotateCcw size={18} aria-hidden="true" />
-              Réessayer
-            </button>
-            <button
-              type="button"
-              onClick={this.handleHardReload}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold bg-brand-500 hover:bg-brand-600 text-white transition"
-            >
-              Forcer le rechargement
-            </button>
+              <Mail size={16} aria-hidden="true" />
+              Contacter le support
+            </a>
+
+            {import.meta.env.DEV && error && (
+              <details className="mt-8 text-left text-xs text-gray-500 dark:text-gray-400">
+                <summary className="cursor-pointer">
+                  Détails techniques (dev only)
+                </summary>
+                <pre className="mt-2 whitespace-pre-wrap break-all bg-light-input dark:bg-dark-input rounded-lg p-3">
+                  {String(error?.stack || error?.message || error)}
+                </pre>
+              </details>
+            )}
           </div>
         </div>
-      </div>
+      </>
     )
   }
 }

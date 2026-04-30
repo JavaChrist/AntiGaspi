@@ -32,6 +32,10 @@ export default [
       ...reactHooks.configs.recommended.rules,
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
+      // Règle bruyante et obsolète : React échappe nativement les caractères,
+      // les apostrophes brutes ne posent aucun problème de rendu/sécurité.
+      // Désactivée pour permettre une rédaction française naturelle dans le JSX.
+      'react/no-unescaped-entities': 'off',
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },

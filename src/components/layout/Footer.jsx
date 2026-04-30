@@ -18,6 +18,9 @@ export default function Footer() {
             <Link to="/cgu" className="hover:text-brand-500 transition">
               CGU
             </Link>
+            <Link to="/cgv" className="hover:text-brand-500 transition">
+              CGV
+            </Link>
             <Link to="/about" className="hover:text-brand-500 transition">
               À propos
             </Link>

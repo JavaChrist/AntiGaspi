@@ -8,6 +8,8 @@ import {
   Save,
   Trash2,
   User as UserIcon,
+  HelpCircle,
+  Sparkles,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import Button from '../components/ui/Button.jsx'
@@ -16,6 +18,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useUserSettings } from '../hooks/useUserSettings.js'
 import { supabase } from '../lib/supabase.js'
+import { restartOnboarding } from '../components/onboarding/OnboardingTour.jsx'
 
 const NOTIFY_DAYS_OPTIONS = [1, 2, 3, 5, 7, 14]
 
@@ -313,6 +316,21 @@ export default function Settings() {
               </div>
             </div>
           )}
+        </SectionCard>
+
+        {/* Aide */}
+        <SectionCard
+          icon={HelpCircle}
+          title="Aide & visite guidée"
+          description="Revoir le tour de présentation des fonctionnalités d'AntiGaspi."
+        >
+          <Button
+            variant="secondary"
+            icon={Sparkles}
+            onClick={() => restartOnboarding()}
+          >
+            Relancer la visite guidée
+          </Button>
         </SectionCard>
 
         {/* Export RGPD */}
