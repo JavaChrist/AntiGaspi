@@ -22,10 +22,7 @@ const PREMIUM_PERKS = [
 
 export default function LandingPricing() {
   return (
-    <section
-      aria-labelledby="pricing-heading"
-      className="py-16 sm:py-24 bg-light-card/50 dark:bg-dark-card/30"
-    >
+    <section aria-labelledby="pricing-heading" className="py-16 sm:py-24">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-12">
           <h2

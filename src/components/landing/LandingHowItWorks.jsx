@@ -23,7 +23,10 @@ const STEPS = [
 
 export default function LandingHowItWorks() {
   return (
-    <section aria-labelledby="how-heading" className="py-16 sm:py-24">
+    <section
+      aria-labelledby="how-heading"
+      className="py-16 sm:py-24 bg-light-card/50 dark:bg-dark-card/30"
+    >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-12">
           <h2

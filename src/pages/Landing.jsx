@@ -1,5 +1,6 @@
 import { Helmet } from 'react-helmet-async'
 import LandingHero from '../components/landing/LandingHero.jsx'
+import LandingImpact from '../components/landing/LandingImpact.jsx'
 import LandingFeatures from '../components/landing/LandingFeatures.jsx'
 import LandingHowItWorks from '../components/landing/LandingHowItWorks.jsx'
 import LandingPricing from '../components/landing/LandingPricing.jsx'
@@ -13,21 +14,22 @@ import LandingCTA from '../components/landing/LandingCTA.jsx'
  * (cf. Dashboard.jsx qui dispatch selon `isAuthenticated`).
  *
  * Structure :
- *   - Hero : titre + double CTA (signup / login)
- *   - Features : 6 cards d'avantages
+ *   - Hero : positionnement écolo + double CTA (signup / login)
+ *   - Impact : 4 chiffres choc (ADEME / FAO) — pourquoi ça compte
+ *   - Features : 6 cards d'avantages produit
  *   - HowItWorks : 3 étapes du parcours utilisateur
  *   - Pricing : Free vs Premium
  *   - FAQ : 6 questions fréquentes accordion
- *   - CTA final : dernière incitation à l'inscription
+ *   - CTA final : "Rejoindre le mouvement"
  *
  * Le footer (avec mentions légales + crédits JavaChrist) est géré
  * globalement par `<Layout>` et reste affiché au-dessous.
  */
 export default function Landing() {
   const url = 'https://antigaspi.javachrist.fr/'
-  const title = 'AntiGaspi — Plus jamais une DLC dépassée dans ton frigo'
+  const title = 'AntiGaspi — Réduisons notre gaspillage alimentaire, ensemble'
   const description =
-    'Application anti-gaspi alimentaire 100% gratuite. Suis tes produits, reçois des alertes avant la DLC et génère des recettes IA pour les sauver. Économise jusqu\u2019à 30€/mois.'
+    'Application anti-gaspi alimentaire 100% gratuite. Suis tes produits, reçois des alertes avant la DLC, génère des recettes IA et participe à un mouvement collectif pour réduire le gaspillage et le CO\u2082.'
   const ogImage = 'https://antigaspi.javachrist.fr/icones/logo-512.png'
 
   return (
@@ -86,6 +88,7 @@ export default function Landing() {
       </Helmet>
 
       <LandingHero />
+      <LandingImpact />
       <LandingFeatures />
       <LandingHowItWorks />
       <LandingPricing />

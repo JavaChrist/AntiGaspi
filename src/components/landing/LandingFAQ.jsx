@@ -33,7 +33,10 @@ export default function LandingFAQ() {
   const [openIdx, setOpenIdx] = useState(0)
 
   return (
-    <section aria-labelledby="faq-heading" className="py-16 sm:py-24">
+    <section
+      aria-labelledby="faq-heading"
+      className="py-16 sm:py-24 bg-light-card/50 dark:bg-dark-card/30"
+    >
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-10">
           <h2

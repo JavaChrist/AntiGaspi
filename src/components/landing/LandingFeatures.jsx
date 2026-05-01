@@ -35,16 +35,13 @@ const FEATURES = [
     icon: BarChart3,
     title: 'Stats anti-gaspi',
     description:
-      'Visualise tes kg sauvés, tes économies et ton taux d\u2019efficacité mois après mois. De quoi rester motivé.',
+      'Visualise tes kg sauvés, tes économies et le CO\u2082 évité mois après mois. De quoi rester motivé et voir ton impact concret.',
   },
 ]
 
 export default function LandingFeatures() {
   return (
-    <section
-      aria-labelledby="features-heading"
-      className="py-16 sm:py-24 bg-light-card/50 dark:bg-dark-card/30"
-    >
+    <section aria-labelledby="features-heading" className="py-16 sm:py-24">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-12">
           <h2
