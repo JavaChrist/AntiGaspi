@@ -10,6 +10,11 @@
 -- exposées via RLS.
 -- ============================================================
 
+-- Dépendance : pgcrypto fournit gen_random_bytes() utilisé par
+-- generate_invite_token(). Sur certains projets Supabase l'extension
+-- n'est pas activée par défaut.
+create extension if not exists pgcrypto;
+
 create table if not exists public.household_invitations (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households(id) on delete cascade,
