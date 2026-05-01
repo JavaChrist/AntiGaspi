@@ -21,7 +21,7 @@ L'ordre est volontaire : chaque étape débloque la suivante.
 | ~~4~~ | ~~Notifications push Web pour produits urgents~~ ✅ Livré (opt-in Settings, branchée sur le cron quotidien après l'email, web-push + VAPID, purge auto des endpoints morts) | M | 4 | Rétention sans email |
 | ~~5~~ | ~~Programme de parrainage (code + 1 mois Premium offert × 2)~~ ✅ Livré (modèle "on payment" : 1 mois offert au parrain quand le filleul passe Premium ; lien `?ref=`, page `/parrainage`, sub gift) | M | 4 | Croissance virale |
 | ~~6~~ | ~~Sentry (monitoring erreurs prod, free tier)~~ ✅ Livré (auto-désactivé sans DSN, tree-shaké du bundle) | S | 4 | On apprend les bugs avant les utilisateurs |
-| 7 | PWA sur Play Store via PWA Builder (TWA) | S | 4 | Distribution + crédibilité |
+| ~~7~~ | ~~PWA sur Play Store via PWA Builder (TWA)~~ ✅ Préparé côté code (manifest enrichi, assetlinks.json placeholder, vercel.json content-type, doc Bubblewrap complète dans README) — il reste à publier manuellement (compte Play 25 $ + screenshots + Bubblewrap CLI) | S | 4 | Distribution + crédibilité |
 
 ---
 

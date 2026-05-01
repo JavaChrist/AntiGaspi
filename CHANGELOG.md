@@ -8,6 +8,33 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ## [Unreleased]
 
 ### Ajouté
+- **PWA Play Store ready (TWA)** : préparation complète pour publier
+  AntiGaspi sur le Google Play Store via Bubblewrap (Trusted Web
+  Activity), sans Cordova ni Capacitor, en gardant un seul code source.
+  - Manifest enrichi : `id` stable (anti-régression Play Store),
+    `categories` (food / lifestyle / productivity), `display_override`,
+    `prefer_related_applications: false`, `dir`, icônes 96 → 512 avec
+    `purpose: any` séparé de `purpose: maskable`.
+  - 3 raccourcis (`shortcuts`) affichés au long-press sur l'icône
+    Android : "Ajouter un produit", "Mes recettes", "Plan de la semaine".
+  - 4 screenshots déclarés (3 mobile narrow + 1 desktop wide) référencés
+    dans le manifest pour la modale d'install Chrome et la fiche Play
+    Store. Les fichiers sont à fournir dans `public/screenshots/` (cf.
+    README de ce dossier).
+  - `public/.well-known/assetlinks.json` : Digital Asset Links avec
+    package_name `fr.javachrist.antigaspi` et placeholder pour le
+    SHA256 fingerprint du keystore (à remplir après génération via
+    Bubblewrap).
+  - `vercel.json` : header dédié pour `/.well-known/assetlinks.json`
+    (`Content-Type: application/json`, `Access-Control-Allow-Origin: *`,
+    cache 24h) — sans ça l'app TWA afficherait la barre d'URL Chrome
+    au lieu d'être full-screen.
+  - Documentation complète dans `README.md` : prérequis (compte Play
+    Console, JDK, Bubblewrap CLI), workflow `bubblewrap init` →
+    `assetlinks.json` → `bubblewrap build` → upload AAB → fiche store,
+    et procédure de mise à jour future (rien à refaire côté Play Store
+    quand on update la web app, juste si on change icône / nom / version).
+
 - **Notifications push Web (PWA)** : alertes envoyées directement sur
   le téléphone / navigateur de l'utilisateur quand un produit arrive
   à péremption, en plus de l'email récapitulatif. Opt-in dans

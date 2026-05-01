@@ -192,6 +192,110 @@ Sur Chrome : `chrome://settings/content/notifications` pour vérifier la permiss
 
 ---
 
+## 📱 Publier sur le Google Play Store (TWA)
+
+AntiGaspi est une PWA, on l'emballe dans un APK/AAB Android via **Bubblewrap** (l'outil officiel Google qui crée une *Trusted Web Activity*). Pas de Cordova ni Capacitor : c'est la même web app dans une fenêtre Chrome sans barre d'URL, donc **un seul code source à maintenir**.
+
+### Prérequis
+
+- Compte **Google Play Console** (25 $ US à payer une fois sur https://play.google.com/console).
+- **Java JDK 17+** (`java -version`)
+- **Bubblewrap CLI** : `npm install -g @bubblewrap/cli`
+- Le manifest PWA et `assetlinks.json` sont déjà prêts dans le code.
+
+### Étape 1 — Préparer les screenshots et l'icône Play Store
+
+Le Play Store réclame :
+
+| Asset | Taille | Format |
+|---|---|---|
+| Icône application | 512×512 | PNG, fond opaque |
+| Feature graphic | 1024×500 | PNG / JPG (bandeau de la page Play Store) |
+| Screenshots téléphone | au moins 2, max 8 | 1080×1920 (portrait) |
+| Screenshots tablette 7" | optionnel | 1024×600 minimum |
+| Screenshots tablette 10" | optionnel | 1280×800 minimum |
+
+Place les screenshots dans `public/screenshots/` avec ces noms (le manifest y fait référence) :
+- `dashboard-mobile.png`
+- `recipes-mobile.png`
+- `menus-mobile.png`
+- `dashboard-desktop.png`
+
+Astuce rapide : utilise les outils de capture du DevTools Chrome (mode device → Pixel 7 → bouton "Capture full size screenshot").
+
+### Étape 2 — Initialiser Bubblewrap
+
+Depuis la **racine du projet** :
+
+```bash
+bubblewrap init --manifest=https://antigaspi.javachrist.fr/manifest.webmanifest
+```
+
+Bubblewrap va te poser une dizaine de questions, voici les réponses recommandées :
+
+| Question | Réponse |
+|---|---|
+| Domain | `antigaspi.javachrist.fr` |
+| Application package name | `fr.javachrist.antigaspi` |
+| App name | `AntiGaspi` |
+| Display mode | `standalone` |
+| Status bar color | `#10B981` |
+| Splash color | `#0A0A0A` |
+| Orientation | `portrait` |
+| Path for shortcut icons | accepte les défauts |
+| Include source files (Source code on Play Store) | `n` |
+| Signing key (créer un nouveau keystore) | accepte le chemin par défaut |
+| Mot de passe du keystore | **NOTE-LE PRÉCIEUSEMENT** (impossible à récupérer plus tard) |
+
+Bubblewrap génère un dossier `app/` avec un projet Android Studio, un keystore (`android.keystore`) et un fichier de config (`twa-manifest.json`).
+
+### Étape 3 — Mettre à jour `assetlinks.json`
+
+Bubblewrap affiche le **SHA256 fingerprint** de ton keystore. Récupère-le, puis :
+
+1. Édite `public/.well-known/assetlinks.json`
+2. Remplace `REPLACE_ME_WITH_SHA256_OF_YOUR_RELEASE_KEYSTORE` par le hash (format `XX:XX:XX:...`).
+3. Si tu l'as perdu : `bubblewrap fingerprint`
+4. Commit + push → Vercel redéploie.
+
+⚠️ **Vérifie** que `https://antigaspi.javachrist.fr/.well-known/assetlinks.json` répond bien en JSON (Content-Type: application/json) — sans ça l'app TWA affichera la barre d'URL Chrome au lieu d'être full-screen.
+
+### Étape 4 — Builder l'AAB
+
+```bash
+bubblewrap build
+```
+
+Ça produit `app-release-bundle.aab` (à uploader sur Play Console) et `app-release-signed.apk` (pour tester en local sur ton téléphone via `adb install`).
+
+### Étape 5 — Publier sur Google Play
+
+Sur https://play.google.com/console :
+
+1. Crée une nouvelle application (nom : *AntiGaspi*, langue par défaut : français).
+2. Onglet **Production → Create new release** → upload l'AAB.
+3. Remplis la fiche store (description courte 80 char, description longue 4000 char, screenshots, icône, feature graphic).
+4. Remplis le formulaire **Content rating** (questionnaire).
+5. Remplis le **Data safety** form (utilise les infos déjà rédigées dans `/politique-confidentialite`).
+6. Soumets pour review (3-7 jours d'attente la 1ère fois).
+
+### Mises à jour futures
+
+- Quand tu changes ta web app, **rien à refaire côté Play Store** (la PWA est mise à jour à chaque visite via le service worker).
+- Tu ne refais Bubblewrap que si tu changes : icône, nom de l'app, couleurs, version min Android. Dans ce cas : `bubblewrap update` puis `bubblewrap build` et upload du nouveau AAB.
+
+### Tester localement avant de publier
+
+Branche ton téléphone Android en USB, active le mode développeur, puis :
+
+```bash
+adb install app-release-signed.apk
+```
+
+L'icône AntiGaspi apparaît dans le tiroir d'applications. Lance-la : si elle s'ouvre **sans barre d'URL Chrome**, c'est que `assetlinks.json` est bien en place.
+
+---
+
 ## 🌐 Domaine de production
 
 Pour le lancement, basculer de `anti-gaspi.vercel.app` vers un vrai domaine renforce la confiance (paiements Mollie, partage de liens, image de marque).
