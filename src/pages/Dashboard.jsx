@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   Leaf,
   RotateCcw,
-  Sparkles,
   ChefHat,
   Crown,
 } from 'lucide-react'
@@ -21,6 +20,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import ProductCard from '../components/fridge/ProductCard.jsx'
 import EditProductModal from '../components/fridge/EditProductModal.jsx'
 import PartialActionModal from '../components/fridge/PartialActionModal.jsx'
+import Landing from './Landing.jsx'
 import { cn } from '../lib/utils.js'
 
 const STATS_ACCENTS = {
@@ -46,28 +46,22 @@ function StatCard({ icon: Icon, label, sublabel, value, accent }) {
     <div
       className={cn(
         'rounded-2xl p-5 flex items-center gap-4 shadow-xl transition-colors',
-        accent.bg,
+        accent.bg
       )}
     >
       <div
         className={cn(
           'w-12 h-12 rounded-xl flex items-center justify-center shrink-0',
-          accent.iconBg,
+          accent.iconBg
         )}
       >
         <Icon size={24} className={accent.fg} aria-hidden="true" />
       </div>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
-          {label}
-        </p>
-        <p className={cn('text-3xl font-bold leading-tight', accent.fg)}>
-          {value}
-        </p>
+        <p className="text-sm font-medium text-gray-700 dark:text-gray-200">{label}</p>
+        <p className={cn('text-3xl font-bold leading-tight', accent.fg)}>{value}</p>
         {sublabel && (
-          <p className="text-xs text-gray-600 dark:text-gray-400 truncate">
-            {sublabel}
-          </p>
+          <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{sublabel}</p>
         )}
       </div>
     </div>
@@ -116,13 +110,13 @@ function EmptyFridgeState() {
     <div
       className={cn(
         'text-center py-16 px-4 rounded-2xl shadow-xl',
-        'bg-light-card dark:bg-dark-card',
+        'bg-light-card dark:bg-dark-card'
       )}
     >
       <div
         className={cn(
           'mx-auto mb-4 w-24 h-24 rounded-2xl flex items-center justify-center',
-          'bg-brand-100 dark:bg-brand-900/30',
+          'bg-brand-100 dark:bg-brand-900/30'
         )}
       >
         <Refrigerator size={64} className="text-brand-500" aria-hidden="true" />
@@ -131,8 +125,8 @@ function EmptyFridgeState() {
         Ton frigo est vide&nbsp;!
       </h2>
       <p className="text-gray-600 dark:text-gray-400 mb-6 max-w-md mx-auto">
-        Commence par ajouter un produit pour suivre ses dates de péremption et
-        recevoir des suggestions de recettes.
+        Commence par ajouter un produit pour suivre ses dates de péremption et recevoir des
+        suggestions de recettes.
       </p>
       <Link to="/add" className="inline-block">
         <Button icon={Plus}>Ajouter un produit</Button>
@@ -146,13 +140,13 @@ function FridgeErrorState({ onRetry }) {
     <div
       className={cn(
         'text-center py-16 px-4 rounded-2xl shadow-xl',
-        'bg-light-card dark:bg-dark-card',
+        'bg-light-card dark:bg-dark-card'
       )}
     >
       <div
         className={cn(
           'mx-auto mb-4 w-16 h-16 rounded-2xl flex items-center justify-center',
-          'bg-dlc-urgent/10 dark:bg-dlc-urgent/20',
+          'bg-dlc-urgent/10 dark:bg-dlc-urgent/20'
         )}
       >
         <AlertTriangle size={36} className="text-dlc-urgent" aria-hidden="true" />
@@ -189,7 +183,7 @@ function FreeQuotaBanner({ count, limit }) {
     <div
       className={cn(
         'mb-6 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-md',
-        tone,
+        tone
       )}
     >
       <div className="flex items-center gap-3 min-w-0">
@@ -197,63 +191,28 @@ function FreeQuotaBanner({ count, limit }) {
         <p className="text-sm font-medium leading-snug">
           {isFull ? (
             <>
-              Tu as atteint la limite de <strong>{limit}</strong> produits du
-              plan gratuit. Passe Premium pour des produits illimités.
+              Tu as atteint la limite de <strong>{limit}</strong> produits du plan gratuit. Passe
+              Premium pour des produits illimités.
             </>
           ) : isWarning ? (
             <>
-              Tu utilises <strong>{count}</strong> sur <strong>{limit}</strong>{' '}
-              produits gratuits. Pense à passer Premium si tu veux pouvoir en
-              ajouter plus.
+              Tu utilises <strong>{count}</strong> sur <strong>{limit}</strong> produits gratuits.
+              Pense à passer Premium si tu veux pouvoir en ajouter plus.
             </>
           ) : (
             <>
-              Plan gratuit&nbsp;: <strong>{count}</strong> /{' '}
-              <strong>{limit}</strong> produits utilisés.
+              Plan gratuit&nbsp;: <strong>{count}</strong> / <strong>{limit}</strong> produits
+              utilisés.
             </>
           )}
         </p>
       </div>
       <Link to="/premium" className="shrink-0">
-        <Button
-          size="sm"
-          variant={isFull || isWarning ? 'primary' : 'secondary'}
-          icon={Crown}
-        >
+        <Button size="sm" variant={isFull || isWarning ? 'primary' : 'secondary'} icon={Crown}>
           Passer Premium
         </Button>
       </Link>
     </div>
-  )
-}
-
-function UnauthenticatedLanding() {
-  return (
-    <>
-      <Helmet>
-        <title>AntiGaspi — Anti-gaspi alimentaire</title>
-      </Helmet>
-      <div className="min-h-[calc(100vh-12rem)] flex items-center justify-center px-4 py-12">
-        <div className="max-w-2xl text-center">
-          <Sparkles className="text-brand-500 mx-auto mb-6" size={64} />
-          <h1 className="text-5xl font-bold text-gray-900 dark:text-white mb-4">
-            Bienvenue sur <span className="text-brand-500">AntiGaspi</span>
-          </h1>
-          <p className="text-xl text-gray-600 dark:text-gray-400 mb-8">
-            Suis ton frigo, évite le gaspillage et génère des recettes IA selon
-            ce qui périme.
-          </p>
-          <div className="flex gap-4 justify-center">
-            <Link to="/login">
-              <Button>Se connecter</Button>
-            </Link>
-            <Link to="/signup">
-              <Button variant="secondary">Créer un compte</Button>
-            </Link>
-          </div>
-        </div>
-      </div>
-    </>
   )
 }
 
@@ -318,9 +277,7 @@ export default function Dashboard() {
     const qtyRemaining = Number(product.quantity) || 0
     const isPartial = qtyRemaining > 1
     try {
-      const updated = isPartial
-        ? await consumeOne(product.id)
-        : await markConsumed(product.id)
+      const updated = isPartial ? await consumeOne(product.id) : await markConsumed(product.id)
       const allGone = !updated || updated.status !== 'active'
       toast.success(
         isPartial && !allGone
@@ -330,7 +287,7 @@ export default function Dashboard() {
           description: allGone
             ? 'Belle action anti-gaspi !'
             : `Reste : ${updated.quantity} ${product.unit && product.unit !== 'piece' ? product.unit : updated.quantity > 1 ? 'unités' : 'unité'}`,
-        },
+        }
       )
     } catch (err) {
       toast.error('Impossible de marquer comme consommé', {
@@ -363,7 +320,7 @@ export default function Dashboard() {
           description: allGone
             ? 'On essaiera de mieux le sauver la prochaine fois.'
             : `Reste : ${updated.quantity}`,
-        },
+        }
       )
       setDisposeTarget(null)
     } catch (err) {
@@ -386,11 +343,7 @@ export default function Dashboard() {
       const allGone = !updated || updated.status !== 'active'
       const product = partialTarget
       const unitLabel =
-        product?.unit && product.unit !== 'piece'
-          ? product.unit
-          : qty > 1
-            ? 'unités'
-            : 'unité'
+        product?.unit && product.unit !== 'piece' ? product.unit : qty > 1 ? 'unités' : 'unité'
       const verbe = mode === 'consumed' ? 'consommé(s)' : 'jeté(s)'
       const toaster = mode === 'consumed' ? toast.success : toast.info
       toaster(`${qty} ${unitLabel} ${verbe}`, {
@@ -409,7 +362,7 @@ export default function Dashboard() {
   }
 
   if (!authLoading && !isAuthenticated) {
-    return <UnauthenticatedLanding />
+    return <Landing />
   }
 
   const showSkeletons = authLoading || fridgeLoading
@@ -439,13 +392,7 @@ export default function Dashboard() {
 
           <div className="flex flex-wrap gap-2 self-start sm:self-auto">
             {products.length >= 2 && (
-              <Link
-                to={
-                  byStatus.urgent + byStatus.warning > 0
-                    ? '/recipes?auto=1'
-                    : '/recipes'
-                }
-              >
+              <Link to={byStatus.urgent + byStatus.warning > 0 ? '/recipes?auto=1' : '/recipes'}>
                 <Button variant="secondary" icon={ChefHat}>
                   Générer une recette
                 </Button>
