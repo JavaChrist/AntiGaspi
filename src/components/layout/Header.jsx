@@ -13,6 +13,7 @@ import {
   Info,
   Menu,
   X,
+  CalendarDays,
 } from 'lucide-react'
 import ThemeToggle from '../ui/ThemeToggle.jsx'
 import Button from '../ui/Button.jsx'
@@ -21,6 +22,7 @@ import { toast } from 'sonner'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
+  { to: '/menus', label: 'Menus', icon: CalendarDays },
   { to: '/recipes', label: 'Recettes', icon: ChefHat },
   { to: '/shopping', label: 'Courses', icon: ShoppingCart },
   { to: '/stats', label: 'Stats', icon: BarChart3 },

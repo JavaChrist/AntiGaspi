@@ -17,7 +17,7 @@ L'ordre est volontaire : chaque étape débloque la suivante.
 |---|---|---|---|---|
 | ~~1~~ | ~~Landing page publique (au lieu d'arriver direct sur Login)~~ ✅ Livrée | M | 5 | Pré-requis pour toute campagne d'acquisition |
 | ~~2~~ | ~~Scan ticket de caisse (OCR) → ajout en lot~~ ✅ Livré (Mistral Pixtral, 1 scan/mois Free, illimité Premium) | L | 5 | Lève le frein #1 à l'adoption (saisie manuelle) |
-| 3 | Plan de menus de la semaine (5-7 dîners + liste de courses auto) | L | 5 | Killer feature, justifie le Premium |
+| ~~3~~ | ~~Plan de menus de la semaine (5-7 dîners + liste de courses auto)~~ ✅ Livré (7 dîners, 1 plan/mois Free, illimité Premium) | L | 5 | Killer feature, justifie le Premium |
 | 4 | Notifications push Web pour produits urgents | M | 4 | Rétention sans email |
 | 5 | Programme de parrainage (code + 1 mois Premium offert × 2) | M | 4 | Croissance virale |
 | 6 | Sentry (monitoring erreurs prod, free tier) | S | 4 | On apprend les bugs avant les utilisateurs |

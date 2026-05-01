@@ -14,6 +14,7 @@ import Signup from './pages/Signup.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import AddProduct from './pages/AddProduct.jsx'
 import Recipes from './pages/Recipes.jsx'
+import MealPlan from './pages/MealPlan.jsx'
 import ShoppingList from './pages/ShoppingList.jsx'
 import Stats from './pages/Stats.jsx'
 import Household from './pages/Household.jsx'
@@ -40,6 +41,7 @@ export default function App() {
               <Route path="/" element={<Dashboard />} />
               <Route path="/add" element={<AddProduct />} />
               <Route path="/recipes" element={<Recipes />} />
+              <Route path="/menus" element={<MealPlan />} />
               <Route path="/shopping" element={<ShoppingList />} />
               <Route path="/stats" element={<Stats />} />
               <Route path="/household" element={<Household />} />
@@ -51,10 +53,7 @@ export default function App() {
               <Route path="/about" element={<About />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/mentions-legales" element={<MentionsLegales />} />
-              <Route
-                path="/politique-confidentialite"
-                element={<PolitiqueConfidentialite />}
-              />
+              <Route path="/politique-confidentialite" element={<PolitiqueConfidentialite />} />
               <Route path="/cgu" element={<CGU />} />
               <Route path="/cgv" element={<CGV />} />
               <Route path="*" element={<NotFound />} />

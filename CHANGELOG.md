@@ -8,6 +8,25 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ## [Unreleased]
 
 ### Ajouté
+- **Plan de menus de la semaine** : 7 dîners générés par Mistral en
+  utilisant en priorité les produits qui périment, avec extraction
+  automatique des ingrédients manquants vers la liste de courses.
+  Quota Free : 1 plan / mois ; Premium : illimité.
+  - Migration `0012_meal_plans.sql` : table `meal_plans` (1 ligne par
+    semaine, JSON pour les 7 repas), RLS via `household_members`,
+    Realtime activé, colonne `menus_generated` sur `usage_quotas`.
+  - Edge Function `generate-meal-plan` : Mistral small + Zod (7 repas
+    exactement) + check quota.
+  - Hook `useMealPlan` : chargement du plan courant, génération,
+    bouton « Ajouter aux courses » avec dédoublonnage, synchro Realtime
+    entre membres d'une même household.
+  - Page `/menus` : grille 7 dîners avec mise en avant du jour courant,
+    tags « Du frigo » / « À acheter », astuces, modale de génération
+    avec choix portions + végétarien.
+  - Lien « Menus » dans le header + bouton « Plan de la semaine » sur
+    le Dashboard.
+  - Tests Vitest : 9 tests sur `useMealPlan`.
+
 - **Scan ticket de caisse (OCR)** : prend une photo du ticket, l'IA Mistral
   Pixtral détecte automatiquement les produits, et l'utilisateur valide la
   liste (édition nom / quantité / catégorie / DLC) avant import en lot dans

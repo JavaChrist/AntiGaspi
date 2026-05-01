@@ -11,6 +11,7 @@ import {
   Leaf,
   RotateCcw,
   ChefHat,
+  CalendarDays,
   Crown,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext.jsx'
@@ -392,9 +393,16 @@ export default function Dashboard() {
 
           <div className="flex flex-wrap gap-2 self-start sm:self-auto">
             {products.length >= 2 && (
+              <Link to="/menus">
+                <Button variant="secondary" icon={CalendarDays}>
+                  Plan de la semaine
+                </Button>
+              </Link>
+            )}
+            {products.length >= 2 && (
               <Link to={byStatus.urgent + byStatus.warning > 0 ? '/recipes?auto=1' : '/recipes'}>
-                <Button variant="secondary" icon={ChefHat}>
-                  Générer une recette
+                <Button variant="ghost" icon={ChefHat}>
+                  Recette
                 </Button>
               </Link>
             )}
