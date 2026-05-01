@@ -180,13 +180,45 @@ export function useHousehold() {
   const inviteMember = useCallback(
     async (email, role = 'member') => {
       if (!household) throw new Error('Aucun foyer actif.')
-      const { data, error: invokeErr } = await supabase.functions.invoke('invite-member', {
-        body: { household_id: household.id, email, role },
+
+      // supabase.functions.invoke transforme silencieusement les status non-2xx
+      // en FunctionsHttpError sans exposer le body → on appelle l'Edge Function
+      // via fetch direct pour pouvoir extraire le `error` renvoyé par le backend.
+      const supabaseUrl = supabase.supabaseUrl
+      const session = (await supabase.auth.getSession())?.data?.session
+      const accessToken = session?.access_token
+      if (!accessToken) throw new Error('Session expirée, reconnecte-toi.')
+
+      const res = await fetch(`${supabaseUrl}/functions/v1/invite-member`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+          apikey: supabase.supabaseKey,
+        },
+        body: JSON.stringify({ household_id: household.id, email, role }),
       })
-      if (invokeErr) throw invokeErr
-      if (data?.error) throw new Error(data.error)
+
+      let body = null
+      try {
+        body = await res.json()
+      } catch {
+        body = null
+      }
+
+      if (!res.ok) {
+        const message =
+          body?.error ||
+          body?.message ||
+          `Erreur Edge Function (HTTP ${res.status})`
+        const err = new Error(message)
+        err.code = body?.code
+        err.status = res.status
+        throw err
+      }
+
       await fetchAll()
-      return data
+      return body
     },
     [household, fetchAll],
   )
