@@ -145,8 +145,13 @@ comment on column public.usage_quotas.menus_generated is
 -- ------------------------------------------------------------
 -- 6. Vue helper actualisée
 -- ------------------------------------------------------------
+-- On DROP avant de recréer car PostgreSQL refuse via CREATE OR REPLACE
+-- d'insérer une nouvelle colonne au milieu (`menus_generated` arrive
+-- avant `products_count` qui existait déjà dans la vue 0011).
 
-create or replace view public.usage_quota_current as
+drop view if exists public.usage_quota_current;
+
+create view public.usage_quota_current as
 select
   user_id,
   period_month,
@@ -156,3 +161,6 @@ select
   products_count
 from public.usage_quotas
 where period_month = date_trunc('month', now())::date;
+
+comment on view public.usage_quota_current is
+  'Vue raccourci pour lire les quotas du mois en cours pour l''utilisateur courant (filtrée automatiquement par RLS).';
