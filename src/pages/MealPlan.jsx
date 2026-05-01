@@ -300,7 +300,9 @@ export default function MealPlan() {
     }
   }
 
-  const meals = plan?.meals ?? []
+  // useMemo pour stabiliser la référence : sinon `meals` change à chaque
+  // render (nouvel array `[]` vide), ce qui invalide les useMemo dépendants.
+  const meals = useMemo(() => plan?.meals ?? [], [plan])
   const hasPlan = meals.length > 0
 
   const totalMissing = useMemo(() => {

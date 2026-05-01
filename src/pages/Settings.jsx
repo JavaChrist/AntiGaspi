@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Helmet } from 'react-helmet-async'
+import { Link } from 'react-router-dom'
 import {
   Bell,
   Download,
@@ -10,6 +11,7 @@ import {
   User as UserIcon,
   HelpCircle,
   Sparkles,
+  Gift,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import Button from '../components/ui/Button.jsx'
@@ -43,9 +45,7 @@ function SectionCard({ icon: Icon, title, description, children, danger = false 
           />
           {title}
         </h2>
-        {description && (
-          <p className="text-sm text-gray-600 dark:text-gray-400">{description}</p>
-        )}
+        {description && <p className="text-sm text-gray-600 dark:text-gray-400">{description}</p>}
       </header>
       {children}
     </section>
@@ -53,8 +53,7 @@ function SectionCard({ icon: Icon, title, description, children, danger = false 
 }
 
 function ToggleRow({ label, description, checked, onChange, disabled = false, id }) {
-  const fieldId =
-    id || `toggle-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+  const fieldId = id || `toggle-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0">
@@ -64,9 +63,7 @@ function ToggleRow({ label, description, checked, onChange, disabled = false, id
         >
           {label}
         </label>
-        {description && (
-          <p className="text-sm text-gray-600 dark:text-gray-400">{description}</p>
-        )}
+        {description && <p className="text-sm text-gray-600 dark:text-gray-400">{description}</p>}
       </div>
       <button
         id={fieldId}
@@ -256,19 +253,13 @@ export default function Settings() {
         </header>
 
         {/* Compte */}
-        <SectionCard
-          icon={UserIcon}
-          title="Mon compte"
-          description="Informations de connexion."
-        >
+        <SectionCard icon={UserIcon} title="Mon compte" description="Informations de connexion.">
           <div className="space-y-1">
             <p className="text-sm text-gray-500 dark:text-gray-400 inline-flex items-center gap-1.5">
               <Mail size={14} aria-hidden="true" />
               Email
             </p>
-            <p className="font-medium text-gray-900 dark:text-white break-all">
-              {user?.email}
-            </p>
+            <p className="font-medium text-gray-900 dark:text-white break-all">{user?.email}</p>
           </div>
         </SectionCard>
 
@@ -324,10 +315,7 @@ export default function Settings() {
                   settings?.notify_expirations ? '' : 'opacity-50'
                 }`}
               >
-                <label
-                  htmlFor="notify-days"
-                  className="font-medium text-gray-900 dark:text-white"
-                >
+                <label htmlFor="notify-days" className="font-medium text-gray-900 dark:text-white">
                   Délai avant péremption
                   <p className="font-normal text-sm text-gray-600 dark:text-gray-400">
                     Combien de jours avant la DLC veux-tu être prévenu ?
@@ -351,17 +339,26 @@ export default function Settings() {
           )}
         </SectionCard>
 
+        {/* Parrainage */}
+        <SectionCard
+          icon={Gift}
+          title="Programme de parrainage"
+          description="Invite tes proches et gagne 1 mois Premium gratuit pour chaque ami qui passe Premium."
+        >
+          <Link to="/parrainage">
+            <Button variant="secondary" icon={Gift}>
+              Voir mon code de parrainage
+            </Button>
+          </Link>
+        </SectionCard>
+
         {/* Aide */}
         <SectionCard
           icon={HelpCircle}
           title="Aide & visite guidée"
           description="Revoir le tour de présentation des fonctionnalités d'AntiGaspi."
         >
-          <Button
-            variant="secondary"
-            icon={Sparkles}
-            onClick={() => restartOnboarding()}
-          >
+          <Button variant="secondary" icon={Sparkles} onClick={() => restartOnboarding()}>
             Relancer la visite guidée
           </Button>
         </SectionCard>
@@ -384,11 +381,7 @@ export default function Settings() {
           description="La suppression de votre compte est irréversible. Toutes vos données seront effacées définitivement."
           danger
         >
-          <Button
-            variant="danger"
-            onClick={() => setConfirmDelete(true)}
-            icon={Trash2}
-          >
+          <Button variant="danger" onClick={() => setConfirmDelete(true)} icon={Trash2}>
             Supprimer mon compte
           </Button>
         </SectionCard>

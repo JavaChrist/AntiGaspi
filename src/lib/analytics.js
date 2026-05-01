@@ -58,4 +58,7 @@ export const Events = {
   HouseholdJoined: 'household_joined',
   DataExported: 'data_exported',
   AccountDeleted: 'account_deleted',
+  ReferralShared: 'referral_shared',
+  ReferralLinkCopied: 'referral_link_copied',
+  ReferralCodeApplied: 'referral_code_applied',
 }

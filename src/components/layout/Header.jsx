@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   CalendarDays,
+  Gift,
 } from 'lucide-react'
 import ThemeToggle from '../ui/ThemeToggle.jsx'
 import Button from '../ui/Button.jsx'
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { to: '/shopping', label: 'Courses', icon: ShoppingCart },
   { to: '/stats', label: 'Stats', icon: BarChart3 },
   { to: '/household', label: 'Foyer', icon: Users },
+  { to: '/parrainage', label: 'Parrainage', icon: Gift, mobileOnly: true },
   { to: '/premium', label: 'Premium', icon: Crown, accent: true },
   { to: '/about', label: 'À propos', icon: Info },
 ]
@@ -76,7 +78,7 @@ export default function Header() {
         {/* Navigation desktop */}
         {isAuthenticated && (
           <nav className="hidden lg:flex items-center gap-1 flex-1 justify-center">
-            {NAV_ITEMS.map((item) => (
+            {NAV_ITEMS.filter((item) => !item.mobileOnly).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

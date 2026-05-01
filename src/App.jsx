@@ -8,6 +8,7 @@ import CookieBanner from './components/CookieBanner.jsx'
 import PwaUpdatePrompt from './components/PwaUpdatePrompt.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import OnboardingTour from './components/onboarding/OnboardingTour.jsx'
+import { usePendingReferral } from './hooks/usePendingReferral.js'
 
 import Login from './pages/Login.jsx'
 import Signup from './pages/Signup.jsx'
@@ -28,12 +29,24 @@ import PolitiqueConfidentialite from './pages/PolitiqueConfidentialite.jsx'
 import CGU from './pages/CGU.jsx'
 import CGV from './pages/CGV.jsx'
 import NotFound from './pages/NotFound.jsx'
+import Referral from './pages/Referral.jsx'
+
+/**
+ * Petit composant interne dont le seul rôle est d'exécuter les hooks
+ * transverses qui dépendent de useAuth() (donc qui doivent vivre
+ * SOUS le AuthProvider). Ne rend rien.
+ */
+function RootEffects() {
+  usePendingReferral()
+  return null
+}
 
 export default function App() {
   return (
     <ThemeProvider>
       <ErrorBoundary>
         <AuthProvider>
+          <RootEffects />
           <OfflineBanner />
           <OnboardingTour />
           <Routes>
@@ -52,6 +65,7 @@ export default function App() {
               <Route path="/signup" element={<Signup />} />
               <Route path="/about" element={<About />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/parrainage" element={<Referral />} />
               <Route path="/mentions-legales" element={<MentionsLegales />} />
               <Route path="/politique-confidentialite" element={<PolitiqueConfidentialite />} />
               <Route path="/cgu" element={<CGU />} />

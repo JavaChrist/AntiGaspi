@@ -86,21 +86,38 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     )
 
-    // Bloque si déjà abonné
-    const { data: existing } = await supabaseAdmin
+    // On veut connaître la sub active (s'il y en a une) ET la dernière sub
+    // mollie connue (pour réutiliser le customer_id). Une sub active de
+    // source 'referral_gift' n'empêche PAS de souscrire Mollie : on
+    // l'upgrade sur place pour préserver les jours bonus.
+    const { data: activeSub } = await supabaseAdmin
       .from('subscriptions')
-      .select('id, status, mollie_customer_id, mollie_subscription_id')
+      .select('id, status, source, valid_until, mollie_customer_id, mollie_subscription_id')
       .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
+      .eq('status', 'active')
       .maybeSingle()
 
-    if (existing && existing.status === 'active') {
+    if (activeSub && activeSub.source !== 'referral_gift') {
       return new Response(
         JSON.stringify({ error: 'Tu es déjà abonné Premium.' }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 409 },
       )
     }
+
+    // Pour réutiliser un éventuel customer Mollie déjà créé sur une ancienne
+    // sub (cancel, expired, etc.) ou la sub active gift courante.
+    const { data: lastSub } = await supabaseAdmin
+      .from('subscriptions')
+      .select('id, mollie_customer_id, mollie_subscription_id')
+      .eq('user_id', user.id)
+      .not('mollie_customer_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    // L'éventuelle sub à mettre à jour : la sub active gift en priorité,
+    // sinon la dernière sub connue.
+    const existing = activeSub || lastSub
 
     // 1. Customer Mollie : on réutilise s'il existe déjà
     let customerId = existing?.mollie_customer_id ?? null
@@ -136,7 +153,10 @@ serve(async (req) => {
     const checkoutUrl = payment._links?.checkout?.href
     if (!checkoutUrl) throw new Error('URL de paiement Mollie introuvable')
 
-    // 3. Pré-enregistrer la souscription en pending
+    // 3. Pré-enregistrer la souscription en pending.
+    // Si une sub gift active existe, on l'upgrade sur place (sa valid_until
+    // sera préservée par preservedValidUntil() côté webhook). Le user
+    // perd Premium pendant ~5 min de checkout, c'est acceptable.
     if (existing) {
       await supabaseAdmin
         .from('subscriptions')
@@ -148,6 +168,7 @@ serve(async (req) => {
           amount_eur: Number(PRICE_EUR),
           currency: 'EUR',
           canceled_at: null,
+          source: 'mollie',
         })
         .eq('id', existing.id)
     } else {
@@ -159,6 +180,7 @@ serve(async (req) => {
         plan: 'premium',
         amount_eur: Number(PRICE_EUR),
         currency: 'EUR',
+        source: 'mollie',
       })
     }
 

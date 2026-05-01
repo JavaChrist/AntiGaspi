@@ -57,6 +57,25 @@ function nextValidUntil() {
   return d.toISOString()
 }
 
+/**
+ * Renvoie la nouvelle valid_until = max(now+1mois, valid_until courante).
+ * Permet de préserver les bonus accordés via le programme de parrainage
+ * (cf. trigger reward_referrer_on_premium dans 0013_referrals.sql) :
+ * Mollie continue son cycle, mais on n'écrase pas un futur > now+1mois
+ * accordé en bonus.
+ */
+function preservedValidUntil(currentIso: string | null | undefined): string {
+  const computed = nextValidUntil()
+  if (!currentIso) return computed
+  try {
+    const current = new Date(currentIso)
+    const computedDate = new Date(computed)
+    return current > computedDate ? current.toISOString() : computed
+  } catch {
+    return computed
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -122,14 +141,24 @@ serve(async (req) => {
             },
           )
 
+          // Lit la valid_until courante pour préserver d'éventuels
+          // bonus referral cumulés avant la finalisation du paiement.
+          const { data: existingFirst } = await supabaseAdmin
+            .from('subscriptions')
+            .select('valid_until')
+            .eq('user_id', userId)
+            .eq('mollie_first_payment_id', mollieId)
+            .maybeSingle()
+
           await supabaseAdmin
             .from('subscriptions')
             .update({
               status: 'active',
               mollie_id: subscription.id,
               mollie_subscription_id: subscription.id,
-              valid_until: nextValidUntil(),
+              valid_until: preservedValidUntil(existingFirst?.valid_until),
               canceled_at: null,
+              source: 'mollie',
             })
             .eq('user_id', userId)
             .eq('mollie_first_payment_id', mollieId)
@@ -150,11 +179,20 @@ serve(async (req) => {
       // === Paiement récurrent ===
       if (sequenceType === 'recurring') {
         if (status === 'paid') {
+          // Préserve les bonus referral éventuellement accordés depuis
+          // le dernier cycle Mollie (cf. trigger reward_referrer_on_premium).
+          const { data: existingRecurring } = await supabaseAdmin
+            .from('subscriptions')
+            .select('valid_until')
+            .eq('user_id', userId)
+            .eq('mollie_customer_id', customerId)
+            .maybeSingle()
+
           await supabaseAdmin
             .from('subscriptions')
             .update({
               status: 'active',
-              valid_until: nextValidUntil(),
+              valid_until: preservedValidUntil(existingRecurring?.valid_until),
             })
             .eq('user_id', userId)
             .eq('mollie_customer_id', customerId)

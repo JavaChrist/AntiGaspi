@@ -8,6 +8,44 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ## [Unreleased]
 
 ### Ajouté
+- **Programme de parrainage** : chaque utilisateur reçoit
+  automatiquement un code court (ex: `AG-X9K2`) à l'inscription. Quand
+  un filleul devient Premium, le parrain reçoit **30 jours Premium
+  gratuits** automatiquement (ajoutés à sa date de fin actuelle s'il est
+  déjà Premium, ou activés gratuitement sinon). Pas de récompense pour
+  le filleul → modèle "on payment" qui élimine la fraude par
+  multi-comptes.
+  - Migration `0013_referrals.sql` : tables `referral_codes` (1 par
+    user) et `referrals` (lien parrain ↔ filleul, anti auto-parrainage,
+    1 user = 1 seul parrain max), trigger DB pour générer les codes
+    auto à l'inscription, RPC `apply_referral_code` validant le code et
+    créant le lien, trigger `reward_referrer_on_premium` qui détecte le
+    passage à 'active' d'un filleul et offre 30 jours au parrain.
+  - Colonne `subscriptions.source` (`'mollie'` | `'referral_gift'`)
+    pour distinguer les abonnements payés des abonnements offerts.
+  - Service `services/referrals.js` + hook `useReferral` (code,
+    statistiques, liste des filleuls).
+  - Hook `usePendingReferral` qui consomme automatiquement le code
+    après confirmation email (le RPC nécessite `auth.uid()`, donc
+    impossible de l'appeler au signup).
+  - Page `/parrainage` : code mis en avant, lien d'invitation, bouton
+    "Partager" (Web Share API + fallback copier), 3 KPI (filleuls
+    inscrits, passés Premium, mois Premium offerts), liste des filleuls
+    avec statut.
+  - Champ "Code de parrainage (facultatif)" sur `Signup.jsx` avec
+    auto-fill via `?ref=AG-X9K2` (ex: lien partagé).
+  - Lien "Parrainage" dans le menu mobile + carte de raccourci dans
+    `Settings`.
+  - Webhook Mollie modifié pour préserver les bonus (extension de
+    `valid_until = max(now+1mois, current valid_until)` plutôt que
+    réécriture brute).
+  - `mollie-create-subscription` : si le user a une sub gift active, on
+    l'upgrade en mollie au lieu de la bloquer ("déjà abonné Premium"),
+    pour permettre la transition gift → payant.
+  - Events Plausible : `referral_shared`, `referral_link_copied`,
+    `referral_code_applied`.
+  - Tests Vitest : 12 tests sur `services/referrals.js`.
+
 - **Sentry monitoring** : remontée automatique des erreurs JavaScript en
   production (runtime, ErrorBoundary, promesses rejetées) avec stack
   trace, navigateur, URL et identifiant utilisateur (anonymisé).
