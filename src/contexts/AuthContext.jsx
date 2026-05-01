@@ -102,10 +102,20 @@ export function AuthProvider({ children }) {
   }
 
   const signUp = async (email, password, metadata = {}) => {
+    // emailRedirectTo construit dynamiquement le lien du mail de confirmation
+    // → fonctionne en dev (localhost) ET en prod sans dépendre uniquement
+    // du Site URL Supabase. Doit être whitelisté dans les Redirect URLs Supabase.
+    const redirectTo =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/login`
+        : undefined
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: metadata },
+      options: {
+        data: metadata,
+        emailRedirectTo: redirectTo,
+      },
     })
     if (error) throw error
     return data

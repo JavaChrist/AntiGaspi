@@ -175,17 +175,28 @@ export function useFridge() {
     const requestedFor = userId
 
     try {
-      const { data: memberRow, error: memberErr } = await supabase
+      // 1) Récupère TOUS les households auxquels l'utilisateur appartient
+      //    (avec l'owner de chaque household, pour distinguer "mon frigo solo"
+      //    d'un "frigo partagé que j'ai rejoint via invitation").
+      const { data: memberships, error: memberErr } = await supabase
         .from('household_members')
-        .select('household_id')
+        .select('household_id, joined_at, households!inner(id, owner_id)')
         .eq('user_id', userId)
         .order('joined_at', { ascending: true })
-        .limit(1)
-        .maybeSingle()
 
       if (memberErr) throw memberErr
 
-      const hid = memberRow?.household_id ?? null
+      // 2) Heuristique : un frigo où je ne suis PAS owner = frigo partagé
+      //    (j'y ai été invité). Je le préfère au mien (frigo solo créé
+      //    automatiquement à l'inscription). Sinon je prends le plus ancien.
+      const list = memberships ?? []
+      const sharedMembership = list.find(
+        (m) => m.households?.owner_id && m.households.owner_id !== userId,
+      )
+      const chosenMembership = sharedMembership ?? list[0] ?? null
+
+      const hid = chosenMembership?.household_id ?? null
+      const ownerUid = chosenMembership?.households?.owner_id ?? null
 
       if (activeUserIdRef.current !== requestedFor) return
       setHouseholdId(hid)
@@ -197,15 +208,6 @@ export function useFridge() {
         return
       }
 
-      // Récupère l'owner du household + statut premium pour appliquer
-      // le quota Free correctement (30 produits max si owner non premium).
-      const { data: householdRow } = await supabase
-        .from('households')
-        .select('owner_id')
-        .eq('id', hid)
-        .maybeSingle()
-
-      const ownerUid = householdRow?.owner_id ?? null
       if (activeUserIdRef.current !== requestedFor) return
       setOwnerId(ownerUid)
 
