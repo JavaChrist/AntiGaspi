@@ -132,6 +132,34 @@ async function sendEmail(opts) {
   }
 }
 
+/**
+ * Appelle l'Edge Function send-push pour cet utilisateur.
+ * On ne fait pas échouer la run principale si la push tombe : on log
+ * l'erreur dans le summary et on passe au user suivant.
+ */
+async function triggerPush(opts) {
+  const url = `${opts.supabaseUrl}/functions/v1/send-push`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Cron-Secret': opts.cronSecret,
+    },
+    body: JSON.stringify({
+      user_id: opts.userId,
+      title: opts.title,
+      body: opts.body,
+      url: '/',
+      tag: 'antigaspi-expiry',
+    }),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data?.error || `send-push HTTP ${res.status}`)
+  }
+  return res.json().catch(() => ({}))
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -183,10 +211,14 @@ serve(async (req) => {
       return s.last_expiration_email_at < cutoff
     })
 
+    const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
+
     const summary = {
       candidates: candidates.length,
       processed: 0,
       sent: 0,
+      pushed: 0,
+      push_errors: 0,
       skipped_no_products: 0,
       skipped_no_email: 0,
       errors: [],
@@ -254,6 +286,47 @@ serve(async (req) => {
           .eq('user_id', setting.user_id)
 
         summary.sent += 1
+
+        // Push opt-in (peut échouer silencieusement, on continue)
+        try {
+          const urgents = products.filter((p) => {
+            const exp = new Date(p.expiry_date)
+            exp.setUTCHours(0, 0, 0, 0)
+            return exp.getTime() - today.getTime() <= 24 * 3600 * 1000
+          })
+          const pushedCount = urgents.length || products.length
+          const pushBody =
+            urgents.length > 0
+              ? `${urgents.length} produit${urgents.length > 1 ? 's' : ''} à consommer aujourd'hui ou demain.`
+              : `${products.length} produit${products.length > 1 ? 's' : ''} arrivent bientôt à péremption.`
+          const pushTitle =
+            urgents.length > 0
+              ? 'Anti-gaspi urgent !'
+              : 'Anti-gaspi du jour'
+
+          const pushRes = await triggerPush({
+            supabaseUrl: SUPABASE_URL,
+            cronSecret,
+            userId: setting.user_id,
+            title: pushTitle,
+            body: pushBody,
+          })
+          if (pushRes?.sent > 0) {
+            summary.pushed += pushRes.sent
+          }
+          // 'no-subscriptions' / 'opt-out' sont silencieux ; juste un debug
+          if (pushRes?.errors?.length) {
+            summary.push_errors += pushRes.errors.length
+          }
+          // pushedCount stocké ici juste pour le bruit en dev (silent prod)
+          void pushedCount
+        } catch (pushErr) {
+          summary.push_errors += 1
+          summary.errors.push({
+            user_id: setting.user_id,
+            error: `push: ${pushErr instanceof Error ? pushErr.message : String(pushErr)}`,
+          })
+        }
       } catch (e) {
         summary.errors.push({
           user_id: setting.user_id,

@@ -8,6 +8,36 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ## [Unreleased]
 
 ### Ajouté
+- **Notifications push Web (PWA)** : alertes envoyées directement sur
+  le téléphone / navigateur de l'utilisateur quand un produit arrive
+  à péremption, en plus de l'email récapitulatif. Opt-in dans
+  Settings (désactivé par défaut, RGPD-friendly).
+  - Migration `0014_push_subscriptions.sql` : table
+    `push_subscriptions` (1 ligne par device, RLS, contrainte unique
+    sur `user_id + endpoint`, compteur d'échecs auto-purge à 5),
+    colonne `user_settings.push_enabled`.
+  - `public/push-handler.js` injecté dans le service worker via
+    l'option `workbox.importScripts` de vite-plugin-pwa : gère les
+    events `push` (affichage notification) et `notificationclick`
+    (ouvre/focus l'app sur l'URL du payload).
+  - Service `services/push.js` : `enablePush`, `disablePush`,
+    `getCurrentSubscription`, conversion VAPID Base64 URL-safe →
+    Uint8Array.
+  - Hook `usePushNotifications` : `supported`, `permission`,
+    `subscribed`, `enable()`, `disable()`, refresh sur changement de
+    permission navigateur (`navigator.permissions.query`).
+  - Toggle dans `Settings → Notifications push` avec messages
+    contextuels (permission denied, navigateur non supporté).
+  - Edge Function `send-push` (npm:web-push@3 + Deno) : reçoit
+    `{ user_id, title, body, url? }`, vérifie l'opt-in, envoie à
+    toutes les subscriptions du user, gère les 404/410 (purge auto).
+  - `check-expirations` enrichi : après l'email, appelle `send-push`
+    avec un titre dynamique selon l'urgence ("Anti-gaspi urgent !"
+    si produits ≤ 1 jour, sinon "Anti-gaspi du jour").
+  - Variables documentées dans `.env.example` et `README.md` :
+    `VITE_VAPID_PUBLIC_KEY` (client), `VAPID_PUBLIC_KEY`,
+    `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (Edge Function).
+
 - **Programme de parrainage** : chaque utilisateur reçoit
   automatiquement un code court (ex: `AG-X9K2`) à l'inscription. Quand
   un filleul devient Premium, le parrain reçoit **30 jours Premium

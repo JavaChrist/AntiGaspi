@@ -147,6 +147,51 @@ Les domaines `*.sentry.io`, `*.ingest.sentry.io`, `*.ingest.de.sentry.io` et `*.
 
 ---
 
+## 🔔 Notifications push Web (PWA)
+
+Les utilisateurs peuvent recevoir une notification push directement sur leur téléphone (PWA installée) ou navigateur quand un produit arrive à péremption. C'est en opt-in dans `Settings → Notifications push` (désactivé par défaut, RGPD-friendly).
+
+### Setup (10 min, à faire une fois)
+
+1. **Générer les clés VAPID** depuis ton terminal :
+
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+
+   Ça affiche une `Public Key` et une `Private Key` (Base64 URL-safe).
+
+2. **Côté Vercel** → `Project Settings → Environment Variables`, ajouter pour Production :
+
+   ```
+   VITE_VAPID_PUBLIC_KEY=BLs7...   ← public key
+   ```
+
+3. **Côté Supabase** → `Project Settings → Edge Functions → Secrets`, ajouter :
+
+   ```
+   VAPID_PUBLIC_KEY=BLs7...        ← même valeur que VITE_VAPID_PUBLIC_KEY
+   VAPID_PRIVATE_KEY=Hq...         ← clé privée, ne sort JAMAIS du serveur
+   VAPID_SUBJECT=mailto:contact@javachrist.fr
+   ```
+
+4. **Déployer l'Edge Function `send-push`** (slug `send-push`, *Verify JWT* OFF, contenu de `supabase/functions/send-push/standalone.ts`).
+
+5. **Re-déployer** Vercel pour que `VITE_VAPID_PUBLIC_KEY` soit injectée dans le bundle, ainsi que `check-expirations` (qui appelle `send-push` après l'email récapitulatif).
+
+### Comportement
+
+- **Cron quotidien** : pour chaque user qui a `notify_expirations=true` ET `push_enabled=true`, après l'envoi de l'email, on appelle `send-push` qui envoie une notification à toutes ses subscriptions (mobile + desktop, indépendantes).
+- **Endpoint mort (404/410)** : la subscription est purgée auto.
+- **Erreurs successives > 5** : la subscription est purgée auto.
+- **Compatibilité** : Chrome, Firefox, Edge, Brave, Opera (desktop + Android). Safari iOS demande une PWA installée + iOS 16.4+.
+
+### Tester en local
+
+Sur Chrome : `chrome://settings/content/notifications` pour vérifier la permission. La notification arrive ~2-5s après l'appel au cron.
+
+---
+
 ## 🌐 Domaine de production
 
 Pour le lancement, basculer de `anti-gaspi.vercel.app` vers un vrai domaine renforce la confiance (paiements Mollie, partage de liens, image de marque).

@@ -55,6 +55,9 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
+          // Importe le handler de notifications Web Push dans le SW généré
+          // (cf. public/push-handler.js : événements `push` et `notificationclick`).
+          importScripts: ['/push-handler.js'],
           // Le nouveau SW prend le contrôle immédiatement (évite que le mobile
           // reste bloqué sur une vieille version cachée après un déploiement)
           skipWaiting: true,

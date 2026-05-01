@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import {
   Bell,
+  BellRing,
   Download,
   KeyRound,
   Mail,
@@ -19,6 +20,7 @@ import PasswordInput from '../components/ui/PasswordInput.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useUserSettings } from '../hooks/useUserSettings.js'
+import { usePushNotifications } from '../hooks/usePushNotifications.js'
 import { supabase } from '../lib/supabase.js'
 import { restartOnboarding } from '../components/onboarding/OnboardingTour.jsx'
 import { trackEvent, Events } from '../lib/analytics.js'
@@ -89,6 +91,14 @@ function ToggleRow({ label, description, checked, onChange, disabled = false, id
 export default function Settings() {
   const { user, signOut } = useAuth()
   const { settings, loading: settingsLoading, updateSettings } = useUserSettings()
+  const {
+    supported: pushSupported,
+    permission: pushPermission,
+    subscribed: pushSubscribed,
+    loading: pushLoading,
+    enable: enablePush,
+    disable: disablePush,
+  } = usePushNotifications()
 
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -117,6 +127,25 @@ export default function Settings() {
       toast.success('Préférence enregistrée')
     } catch {
       toast.error('Erreur lors de l\u2019enregistrement')
+    }
+  }
+
+  // -------------- Notifications push --------------
+  const handleTogglePush = async (next) => {
+    try {
+      if (next) {
+        await enablePush()
+        await updateSettings({ push_enabled: true })
+        toast.success('Notifications push activées', {
+          description: 'Tu recevras une alerte sur ce device pour tes produits urgents.',
+        })
+      } else {
+        await disablePush()
+        await updateSettings({ push_enabled: false })
+        toast.success('Notifications push désactivées')
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Activation impossible')
     }
   }
 
@@ -335,6 +364,42 @@ export default function Settings() {
                   ))}
                 </select>
               </div>
+            </div>
+          )}
+        </SectionCard>
+
+        {/* Notifications push */}
+        <SectionCard
+          icon={BellRing}
+          title="Notifications push"
+          description="Reçois une alerte directement sur ton téléphone (PWA installée) ou ton navigateur quand un produit périme."
+        >
+          {!pushSupported ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Ton navigateur ne supporte pas encore les notifications push (Safari iOS demande une
+              PWA installée + iOS 16.4+).
+            </p>
+          ) : pushPermission === 'denied' ? (
+            <div className="space-y-2">
+              <p className="text-sm text-amber-600 dark:text-amber-400">
+                Tu as refusé les notifications. Pour les réactiver, ouvre les paramètres de ton
+                navigateur pour ce site et autorise-les manuellement.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <ToggleRow
+                label="Alertes push sur ce device"
+                description="Activé device par device : ton téléphone et ton ordi sont indépendants."
+                checked={pushSubscribed && (settings?.push_enabled ?? false)}
+                onChange={handleTogglePush}
+                disabled={pushLoading}
+              />
+              {pushSubscribed && !settings?.push_enabled && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Push enregistré sur ce device mais désactivé globalement dans ton compte.
+                </p>
+              )}
             </div>
           )}
         </SectionCard>
