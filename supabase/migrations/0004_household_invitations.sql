@@ -10,11 +10,6 @@
 -- exposées via RLS.
 -- ============================================================
 
--- Dépendance : pgcrypto fournit gen_random_bytes() utilisé par
--- generate_invite_token(). Sur certains projets Supabase l'extension
--- n'est pas activée par défaut.
-create extension if not exists pgcrypto;
-
 create table if not exists public.household_invitations (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households(id) on delete cascade,
@@ -79,7 +74,10 @@ create policy "household_invitations_delete_owner"
 -- Helpers
 -- ============================================================
 
--- Génère un token aléatoire url-safe (base64url, ~32 chars)
+-- Génère un token aléatoire url-safe (~64 chars hex, basé sur 2 UUIDs).
+-- Volontairement zéro dépendance externe : `gen_random_uuid` est dans le
+-- core Postgres 13+, contrairement à `gen_random_bytes` (pgcrypto) qui
+-- nécessite une activation manuelle d'extension dans le bon schéma.
 create or replace function public.generate_invite_token()
 returns text
 language plpgsql
@@ -87,14 +85,14 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  raw bytea;
   result text;
 begin
-  raw := gen_random_bytes(24);
-  result := translate(encode(raw, 'base64'), '+/=', '-_');
+  result :=
+    replace(gen_random_uuid()::text, '-', '')
+    || replace(gen_random_uuid()::text, '-', '');
   return result;
 end;
 $$;
 
 comment on function public.generate_invite_token is
-  'Génère un token URL-safe pour un lien d''invitation famille.';
+  'Génère un token URL-safe pour un lien d''invitation famille (hex ~64 chars).';
