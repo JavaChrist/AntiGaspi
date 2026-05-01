@@ -7,13 +7,28 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+- **Scan ticket de caisse (OCR)** : prend une photo du ticket, l'IA Mistral
+  Pixtral détecte automatiquement les produits, et l'utilisateur valide la
+  liste (édition nom / quantité / catégorie / DLC) avant import en lot dans
+  le frigo. Quota Free : 1 scan / mois ; Premium : illimité.
+  - Migration `0011_receipt_scans.sql` : colonne `receipts_scanned` sur
+    `usage_quotas`, vue helper `usage_quota_current`.
+  - Edge Function `scan-receipt` : Mistral Pixtral 12B + Zod + check quota
+    + limite de taille image 4 MB côté serveur.
+  - Composants `ReceiptScanner` (caméra arrière sur mobile, galerie sur
+    desktop) et `ReceiptValidationModal` (édition + import en lot avec
+    suggestion de DLC pour les catégories fraîches).
+  - Service `services/receipts.js` avec compression d'image côté client
+    (cible 1600 px max, JPEG qualité 0.82).
+  - Tests Vitest : 7 tests sur `services/receipts.js`.
+
 ### Modifié
 - **Prix Premium** : passage de 2,99 € à **4,99 € / mois**. Aucun abonné
   existant à la date du changement, donc pas de grandfather pricing
   nécessaire.
-- **Pricing landing** : ajout des nouvelles lignes « 1 scan ticket / mois »
-  (Free) et « Scan ticket illimité » (Premium) en prévision de la feature
-  scan ticket de caisse OCR.
+- **Pricing landing** : ajout des lignes « 1 scan ticket / mois » (Free) et
+  « Scan ticket illimité » (Premium).
 
 ## [0.2.0] — 2026-05-01
 

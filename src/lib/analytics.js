@@ -46,6 +46,8 @@ export const Events = {
   ProductDisposed: 'product_disposed',
   RecipeGenerated: 'recipe_generated',
   RecipeFavorited: 'recipe_favorited',
+  ReceiptScanned: 'receipt_scanned',
+  ReceiptItemsImported: 'receipt_items_imported',
   ShoppingItemAdded: 'shopping_item_added',
   PremiumStarted: 'premium_started',
   PremiumActivated: 'premium_activated',

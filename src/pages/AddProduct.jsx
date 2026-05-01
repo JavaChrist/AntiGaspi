@@ -4,10 +4,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ArrowLeft, Camera, Save, Package, X as XIcon, Crown } from 'lucide-react'
 import { useFridge } from '../hooks/useFridge.js'
+import { useReceiptScan } from '../hooks/useReceiptScan.js'
 import { fetchProductByBarcode } from '../lib/openfoodfacts.js'
+import { trackEvent, Events } from '../lib/analytics.js'
 import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
 import BarcodeScanner from '../components/fridge/BarcodeScanner.jsx'
+import ReceiptScanner from '../components/fridge/ReceiptScanner.jsx'
+import ReceiptValidationModal from '../components/fridge/ReceiptValidationModal.jsx'
 import { cn } from '../lib/utils.js'
 
 const UNITS = [
@@ -47,6 +51,15 @@ export default function AddProduct() {
   const [submitting, setSubmitting] = useState(false)
   const [scannerOpen, setScannerOpen] = useState(false)
 
+  // Scan ticket OCR via Mistral Pixtral
+  const {
+    scanning: scanningReceipt,
+    result: receiptResult,
+    scan: scanReceipt,
+    reset: resetReceipt,
+  } = useReceiptScan()
+  const [importing, setImporting] = useState(false)
+
   const setField = (field) => (e) => {
     const value = e?.target ? e.target.value : e
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -83,6 +96,82 @@ export default function AddProduct() {
         id: lookupId,
         description: err?.message || 'Réessaie dans un instant.',
       })
+    }
+  }
+
+  const handleReceiptPick = async (file) => {
+    const toastId = toast.loading('Lecture du ticket en cours…', {
+      description: 'Pixtral analyse ton ticket, ça prend quelques secondes.',
+    })
+    try {
+      const data = await scanReceipt(file)
+      toast.success(
+        `${data.items.length} produit${data.items.length > 1 ? 's' : ''} détecté${data.items.length > 1 ? 's' : ''}`,
+        { id: toastId }
+      )
+    } catch (err) {
+      const isQuota = err?.status === 429
+      toast.error(isQuota ? 'Limite gratuite atteinte' : 'Scan impossible', {
+        id: toastId,
+        description: err?.message || 'Réessaie avec une photo plus nette ou mieux cadrée.',
+        action: isQuota
+          ? {
+              label: 'Premium',
+              onClick: () => navigate('/premium'),
+            }
+          : undefined,
+      })
+    }
+  }
+
+  const handleReceiptImport = async (items) => {
+    setImporting(true)
+    let added = 0
+    let skipped = 0
+    let limitHit = false
+
+    for (const item of items) {
+      try {
+        await addProduct(item)
+        added += 1
+      } catch (err) {
+        if (err?.code === 'FREE_PRODUCTS_LIMIT_REACHED') {
+          limitHit = true
+          break
+        }
+        skipped += 1
+      }
+    }
+
+    setImporting(false)
+
+    if (added > 0) {
+      trackEvent(Events.ReceiptItemsImported, {
+        added,
+        skipped,
+        limit_hit: limitHit ? 'yes' : 'no',
+      })
+    }
+
+    if (limitHit) {
+      toast.warning(`${added} ajoutés, frigo plein (${productsLimit} max sur le plan gratuit)`, {
+        description: 'Passe Premium pour des produits illimités.',
+        action: {
+          label: 'Premium',
+          onClick: () => navigate('/premium'),
+        },
+      })
+    } else if (skipped > 0) {
+      toast.warning(`${added} ajoutés, ${skipped} ignorés (erreur)`)
+    } else if (added > 0) {
+      toast.success(
+        `${added} produit${added > 1 ? 's' : ''} ajouté${added > 1 ? 's' : ''} à ton frigo`
+      )
+    }
+
+    resetReceipt()
+    if (added > 0 && !limitHit) {
+      navigate('/')
     }
   }
 
@@ -213,15 +302,27 @@ export default function AddProduct() {
           )}
         </header>
 
-        <Button
-          type="button"
-          variant="secondary"
-          icon={Camera}
-          onClick={() => setScannerOpen(true)}
-          className="w-full mb-6"
-        >
-          Scanner un code-barres
-        </Button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+          <Button
+            type="button"
+            variant="secondary"
+            icon={Camera}
+            onClick={() => setScannerOpen(true)}
+            className="w-full"
+          >
+            Scanner un code-barres
+          </Button>
+          <ReceiptScanner
+            onPick={handleReceiptPick}
+            scanning={scanningReceipt}
+            disabled={importing}
+            className="w-full"
+          />
+        </div>
+        <p className="-mt-3 mb-6 text-xs text-gray-500 dark:text-gray-400">
+          Astuce&nbsp;: le scan de ticket de caisse importe tous tes produits d&apos;un coup, idéal
+          au retour des courses.
+        </p>
 
         {form.image_url && (
           <div className="mb-6 flex items-center gap-4 rounded-2xl bg-light-card dark:bg-dark-card shadow-xl p-4">
@@ -391,6 +492,14 @@ export default function AddProduct() {
         isOpen={scannerOpen}
         onClose={() => setScannerOpen(false)}
         onDetected={handleScanned}
+      />
+
+      <ReceiptValidationModal
+        isOpen={!!receiptResult}
+        result={receiptResult}
+        onClose={resetReceipt}
+        onImport={handleReceiptImport}
+        loading={importing}
       />
     </>
   )
