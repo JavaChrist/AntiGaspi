@@ -1,7 +1,7 @@
 {
   "name": "antigaspi",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "AntiGaspi — Application anti-gaspi alimentaire avec scan code-barres et recettes IA Mistral",
   "author": "JavaChrist <contact@javachrist.fr>",
@@ -53,6 +53,9 @@
     "vitest": "^2.0.5"
   },
   "lint-staged": {
-    "*.{js,jsx}": ["eslint --fix", "prettier --write"]
+    "*.{js,jsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ]
   }
 }

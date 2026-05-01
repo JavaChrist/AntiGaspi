@@ -5,6 +5,114 @@ Tous les changements notables de ce projet sont documentés dans ce fichier.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.2.0] — 2026-05-01
+
+Première version fonctionnelle complète déployée en production sur
+[antigaspi.javachrist.fr](https://antigaspi.javachrist.fr).
+
+### Ajouté
+
+#### Frigo & produits
+- Schéma Supabase complet : `households`, `household_members`, `products`,
+  `recipes`, `shopping_items`, `usage_quotas`, `subscriptions`,
+  `product_events`, `household_invitations` (RLS sur toutes les tables)
+- Hook `useFridge` avec tri par DLC, statuts couleur (`urgent` / `warning` / `ok`)
+  et synchro Realtime entre membres d'une même household
+- Ajout produit avec scan code-barres (`@zxing/browser`) et auto-complétion
+  via OpenFoodFacts (nom, marque, image, catégorie)
+- Édition et suppression de produits depuis le Dashboard
+- **Cycle de vie produit** : statut `active` / `consumed` / `disposed`
+  (soft-delete) pour distinguer aliments sauvés et gaspillés
+- **Consommation partielle** d'un produit multi-unités (ex : boîte de 12 œufs)
+  via la table `product_events` et l'RPC atomique `record_product_event` :
+  boutons rapides `−1` + modale `PartialActionModal` pour une quantité custom
+- Estimations anti-gaspi optionnelles par produit (`weight_g`, `price_eur`)
+  avec valeurs par défaut (250 g, 2,50 €) pour le calcul des kg/€ sauvés
+
+#### Recettes IA
+- Edge Function `generate-recipes` (Mistral AI, validation Zod, JWT obligatoire)
+- Page `/recipes` : génération, historique, favoris, rendu Markdown léger maison
+- Préférence végétarien / non-végétarien respectée par le prompt Mistral
+- Bouton « Ajouter à la liste de courses » depuis une recette générée
+- Quota freemium : 5 recettes IA / mois pour le plan Free
+
+#### Liste de courses partagée
+- Page `/shopping-list` avec CRUD, cases à cocher et synchro Realtime entre
+  membres d'une même household
+
+#### Statistiques
+- Page `/stats` (recharts) : KPIs aliments sauvés / économies / efficacité
+  anti-gaspi, distribution DLC, recettes générées par mois, évolution
+  kg sauvés vs kg gaspillés sur 6 mois
+
+#### Mode famille (Premium)
+- Tables `household_members` + `household_invitations` avec rôles
+  `owner` / `member`
+- Edge Function `invite-member` (envoi email Resend + lien d'invitation
+  signé via `generate_invite_token`)
+- Page `/family` : invitation par email, gestion des membres, retrait
+- Le hook `useHousehold` privilégie automatiquement la household partagée
+  sur la household solo créée à l'inscription
+
+#### Premium Mollie
+- Abonnement Premium 2,99 €/mois via Mollie (Edge Functions
+  `create-subscription`, `mollie-webhook`, `cancel-subscription`)
+- Page `/premium` (statut + bouton souscrire / résilier) et page
+  `/premium/success` (gestion robuste du retour, y compris si paiement annulé)
+- Quota produits : 30 max pour Free, illimité pour Premium (trigger
+  `enforce_free_products_limit` côté DB)
+
+#### Notifications email
+- Edge Function `check-expirations` déclenchée par cron quotidien
+  (alerte produits qui périment dans les 3 jours, envoi via Resend)
+- Page Paramètres : opt-in / opt-out des notifications
+- Sécurité cron : header `X-Cron-Secret` obligatoire
+
+#### Paramètres & RGPD
+- Page `/settings` : édition profil, changement de mot de passe,
+  préférences notifications, export JSON de toutes les données utilisateur,
+  suppression de compte avec cascade
+- Pages légales complètes : `/mentions-legales`,
+  `/politique-confidentialite`, `/cgu`, `/cgv` (Mollie)
+- Bannière cookies maison (RGPD)
+- `Site URL` Supabase configurée pour le domaine de prod, `emailRedirectTo`
+  dynamique côté client (fonctionne en dev et en prod)
+
+#### PWA & UX
+- Installable, mode hors-ligne avec page `offline.html`
+- Bandeau « Hors-ligne » + modale « Nouvelle version disponible »
+- Onboarding au premier login (3-4 étapes), relançable depuis l'aide
+- Pages d'erreur custom 404 et 500 avec ton de marque
+- ErrorBoundary global
+
+#### Analytics & qualité
+- Plausible Analytics : tracking événements custom
+  (`signup`, `login`, `product_added`, `product_consumed`, `product_disposed`,
+  `recipe_generated`, `subscription_created`...)
+- Husky + lint-staged : `pre-commit` lance ESLint + Prettier sur les
+  fichiers modifiés, `pre-push` lance Vitest
+
+### Sécurité
+- RLS Supabase activée sur toutes les tables, policies basées sur
+  `auth.uid()` ou `household_members`
+- Validation Zod sur toutes les Edge Functions
+- Headers HTTP renforcés dans `vercel.json` (CSP, HSTS, Permissions-Policy,
+  X-Frame-Options, Referrer-Policy)
+- Secrets sensibles (Mistral, Mollie, Resend) côté Edge Function uniquement
+- Refactor `generate_invite_token` pour utiliser `gen_random_uuid()`
+  (évite la dépendance à l'extension `pgcrypto`)
+
+### Corrigé
+- Boucles WebSocket Supabase qui blanchissaient l'écran sur mobile
+  (cleanup défensif des subscriptions au boot)
+- Flottement horizontal sur toutes les pages mobile
+- Header mobile avec hamburger (le bouton déconnexion sortait de l'écran)
+- Erreurs `Invalid Refresh Token` gérées proprement (logout silencieux)
+- Stats à zéro pour les anciens produits faute de `weight_g` / `price_eur`
+  (migration `0009_default_estimations.sql`)
+- Edge Function `invite-member` : extraction du message d'erreur côté client
+  (plus de générique « non-2xx status code »)
+
 ## [0.1.0] — Initial
 
 ### Ajouté
