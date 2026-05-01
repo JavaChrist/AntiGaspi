@@ -2,14 +2,7 @@ import { useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import {
-  ArrowLeft,
-  Camera,
-  Save,
-  Package,
-  X as XIcon,
-  Crown,
-} from 'lucide-react'
+import { ArrowLeft, Camera, Save, Package, X as XIcon, Crown } from 'lucide-react'
 import { useFridge } from '../hooks/useFridge.js'
 import { fetchProductByBarcode } from '../lib/openfoodfacts.js'
 import Button from '../components/ui/Button.jsx'
@@ -77,10 +70,9 @@ export default function AddProduct() {
           category: prev.category || result.category || '',
           image_url: result.image || prev.image_url,
         }))
-        toast.success(
-          result.name ? `Produit trouvé : ${result.name}` : 'Produit trouvé',
-          { id: lookupId },
-        )
+        toast.success(result.name ? `Produit trouvé : ${result.name}` : 'Produit trouvé', {
+          id: lookupId,
+        })
       } else {
         toast.warning('Produit inconnu, complète les champs manuellement.', {
           id: lookupId,
@@ -166,14 +158,12 @@ export default function AddProduct() {
               <Crown size={32} className="text-brand-500" aria-hidden="true" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              Limite atteinte&nbsp;: {productsCount} / {productsLimit}{' '}
-              produits
+              Limite atteinte&nbsp;: {productsCount} / {productsLimit} produits
             </h1>
             <p className="text-gray-600 dark:text-gray-400">
-              Le plan gratuit autorise jusqu’à {productsLimit} produits par
-              frigo. Passe Premium pour des produits illimités, le mode famille
-              et les recettes IA sans limite&nbsp;— pour 2,99&nbsp;€ /
-              mois&nbsp;seulement.
+              Le plan gratuit autorise jusqu’à {productsLimit} produits par frigo. Passe Premium
+              pour des produits illimités, le mode famille et les recettes IA sans limite&nbsp;—
+              pour 4,99&nbsp;€ / mois&nbsp;seulement.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link to="/premium">
@@ -184,8 +174,7 @@ export default function AddProduct() {
               </Link>
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Astuce&nbsp;: tu peux aussi supprimer un produit consommé pour
-              libérer une place.
+              Astuce&nbsp;: tu peux aussi supprimer un produit consommé pour libérer une place.
             </p>
           </div>
         </div>
@@ -215,13 +204,11 @@ export default function AddProduct() {
             Ajouter un produit
           </h1>
           <p className="text-gray-600 dark:text-gray-400">
-            Scanne un code-barres pour pré-remplir les champs, ou saisis tout
-            manuellement.
+            Scanne un code-barres pour pré-remplir les champs, ou saisis tout manuellement.
           </p>
           {!isOwnerPremium && Number.isFinite(productsLimit) && (
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              Plan gratuit&nbsp;: {productsCount} / {productsLimit} produits
-              utilisés.
+              Plan gratuit&nbsp;: {productsCount} / {productsLimit} produits utilisés.
             </p>
           )}
         </header>
@@ -255,9 +242,7 @@ export default function AddProduct() {
             </div>
             <button
               type="button"
-              onClick={() =>
-                setForm((prev) => ({ ...prev, image_url: '', barcode: '' }))
-              }
+              onClick={() => setForm((prev) => ({ ...prev, image_url: '', barcode: '' }))}
               aria-label="Supprimer le pré-remplissage"
               className="p-2 rounded-xl text-gray-400 hover:text-dlc-urgent hover:bg-light-hover dark:hover:bg-dark-hover transition"
             >
@@ -322,7 +307,7 @@ export default function AddProduct() {
                 className={cn(
                   'w-full rounded-xl bg-light-input dark:bg-dark-input',
                   'px-4 py-3 text-gray-900 dark:text-white',
-                  'transition focus:ring-2 focus:ring-brand-500 outline-none',
+                  'transition focus:ring-2 focus:ring-brand-500 outline-none'
                 )}
               >
                 {UNITS.map((u) => (
@@ -371,7 +356,7 @@ export default function AddProduct() {
                 'w-full rounded-xl bg-light-input dark:bg-dark-input',
                 'px-4 py-3 text-gray-900 dark:text-white',
                 'placeholder-gray-400 dark:placeholder-gray-500',
-                'transition focus:ring-2 focus:ring-brand-500 outline-none resize-none',
+                'transition focus:ring-2 focus:ring-brand-500 outline-none resize-none'
               )}
             />
           </div>

@@ -28,7 +28,7 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
 }
 
-const PRICE_EUR = '2.99'
+const PRICE_EUR = '4.99'
 const PLAN_NAME = 'AntiGaspi Premium'
 
 async function mollieFetch(path, opts) {

@@ -33,12 +33,7 @@ const RESTART_EVENT = 'antigaspi:restart-tour'
  * Routes sur lesquelles on n'affiche JAMAIS le tour, même au premier
  * login. Évite de masquer un flux critique (auth, paiement, invitation).
  */
-const HIDDEN_ROUTES = [
-  '/login',
-  '/signup',
-  '/invite',
-  '/premium/success',
-]
+const HIDDEN_ROUTES = ['/login', '/signup', '/invite', '/premium/success']
 
 const STEPS = [
   {
@@ -50,8 +45,8 @@ const STEPS = [
       <>
         <p>
           AntiGaspi t&apos;aide à <strong>gérer ton frigo</strong> et à{' '}
-          <strong>réduire le gaspillage alimentaire</strong>. En quelques
-          étapes, on te montre l&apos;essentiel.
+          <strong>réduire le gaspillage alimentaire</strong>. En quelques étapes, on te montre
+          l&apos;essentiel.
         </p>
         <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
           Ce petit tour ne dure qu&apos;une minute.
@@ -71,12 +66,12 @@ const STEPS = [
           <strong className="inline-flex items-center gap-1">
             <Refrigerator size={16} aria-hidden="true" /> Ajouter un produit
           </strong>
-          , tu peux scanner le code-barres avec ta caméra (les infos sont
-          récupérées automatiquement) ou tout saisir à la main.
+          , tu peux scanner le code-barres avec ta caméra (les infos sont récupérées
+          automatiquement) ou tout saisir à la main.
         </p>
         <p className="mt-3">
-          N&apos;oublie pas de renseigner la <strong>date de péremption</strong>{' '}
-          pour que le système puisse t&apos;alerter en temps voulu.
+          N&apos;oublie pas de renseigner la <strong>date de péremption</strong> pour que le système
+          puisse t&apos;alerter en temps voulu.
         </p>
       </>
     ),
@@ -123,9 +118,8 @@ const STEPS = [
     body: (
       <>
         <p>
-          Sur la page <strong>Recettes</strong>, sélectionne les ingrédients
-          qui périment bientôt et notre IA te propose une recette adaptée
-          (régime végétarien possible).
+          Sur la page <strong>Recettes</strong>, sélectionne les ingrédients qui périment bientôt et
+          notre IA te propose une recette adaptée (régime végétarien possible).
         </p>
         <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
           Plan gratuit&nbsp;: 5 recettes par mois. Premium&nbsp;: illimité.
@@ -141,16 +135,16 @@ const STEPS = [
     body: (
       <>
         <p>
-          Avec <strong className="inline-flex items-center gap-1">
+          Avec{' '}
+          <strong className="inline-flex items-center gap-1">
             <Crown size={16} aria-hidden="true" className="text-brand-500" />
             Premium
           </strong>{' '}
-          (2,99{'\u00a0'}€/mois), invite ta famille à partager le frigo, la
-          liste de courses et les notifications DLC.
+          (4,99{'\u00a0'}€/mois), invite ta famille à partager le frigo, la liste de courses et les
+          notifications DLC.
         </p>
         <p className="mt-3">
-          Tu profites aussi de produits illimités, recettes IA illimitées et
-          statistiques avancées.
+          Tu profites aussi de produits illimités, recettes IA illimitées et statistiques avancées.
         </p>
       </>
     ),
@@ -171,7 +165,7 @@ function StepDots({ current, total, onJump }) {
             'h-2 rounded-full transition-all',
             idx === current
               ? 'w-8 bg-brand-500'
-              : 'w-2 bg-gray-300 dark:bg-gray-600 hover:bg-gray-400',
+              : 'w-2 bg-gray-300 dark:bg-gray-600 hover:bg-gray-400'
           )}
         />
       ))}
@@ -215,14 +209,7 @@ export default function OnboardingTour() {
       setOpen(true)
       setStep(0)
     }
-  }, [
-    authLoading,
-    settingsLoading,
-    isAuthenticated,
-    settings,
-    location.pathname,
-    forceShow,
-  ])
+  }, [authLoading, settingsLoading, isAuthenticated, settings, location.pathname, forceShow])
 
   const totalSteps = STEPS.length
   const isLast = step === totalSteps - 1
@@ -257,25 +244,17 @@ export default function OnboardingTour() {
   const Icon = Step.icon
 
   return (
-    <Modal
-      isOpen={open}
-      onClose={handleClose}
-      size="md"
-      title={null}
-      closable
-    >
+    <Modal isOpen={open} onClose={handleClose} size="md" title={null} closable>
       <div className="text-center px-2 pt-2">
         <div
           className={cn(
             'mx-auto w-16 h-16 rounded-2xl flex items-center justify-center mb-4',
-            Step.iconBg,
+            Step.iconBg
           )}
         >
           <Icon size={32} className={Step.iconColor} aria-hidden="true" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-          {Step.title}
-        </h2>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">{Step.title}</h2>
         <div className="text-gray-600 dark:text-gray-300 leading-relaxed text-left space-y-2">
           {Step.body}
         </div>

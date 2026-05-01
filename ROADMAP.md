@@ -106,7 +106,7 @@ L'ordre est volontaire : chaque étape débloque la suivante.
 
 ## Choix produit à trancher (pas urgents)
 
-- **Modèle économique** : rester à 2,99 €/mois ou ajouter 24,99 €/an avec remise ?
+- **Modèle économique** : rester à 4,99 €/mois ou ajouter 49,90 €/an avec remise ?
 - **Mode famille** : limiter à 4 membres ou rester illimité ?
 - **Recettes IA** : passer à Mistral Large pour les Premium (qualité supérieure) ?
 - **Stockage images produit** : continuer OpenFoodFacts CDN ou migrer vers Supabase Storage (coût) ?

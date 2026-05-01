@@ -44,7 +44,9 @@ function FeatureRow({ ok, label }) {
       ) : (
         <X size={18} className="text-gray-400 mt-0.5 shrink-0" aria-hidden="true" />
       )}
-      <span className={ok ? 'text-gray-700 dark:text-gray-200' : 'text-gray-500 dark:text-gray-500'}>
+      <span
+        className={ok ? 'text-gray-700 dark:text-gray-200' : 'text-gray-500 dark:text-gray-500'}
+      >
         {label}
       </span>
     </li>
@@ -95,8 +97,7 @@ export default function Premium() {
       trackEvent(Events.PremiumStarted)
       window.location.href = checkout_url
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Impossible de démarrer le paiement'
+      const message = err instanceof Error ? err.message : 'Impossible de démarrer le paiement'
       toast.error(message)
       setBusy(false)
     }
@@ -107,12 +108,9 @@ export default function Premium() {
     try {
       await cancel()
       trackEvent(Events.PremiumCanceled)
-      toast.success(
-        'Abonnement annulé. Tu gardes Premium jusqu’à la fin de la période payée.',
-      )
+      toast.success('Abonnement annulé. Tu gardes Premium jusqu’à la fin de la période payée.')
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Impossible d’annuler l’abonnement'
+      const message = err instanceof Error ? err.message : 'Impossible d’annuler l’abonnement'
       toast.error(message)
     } finally {
       setBusy(false)
@@ -134,7 +132,7 @@ export default function Premium() {
         <title>Premium — AntiGaspi</title>
         <meta
           name="description"
-          content="Passe AntiGaspi en Premium pour 2,99 € / mois : produits illimités, recettes IA illimitées, mode famille."
+          content="Passe AntiGaspi en Premium pour 4,99 € / mois : produits illimités, recettes IA illimitées, scan ticket illimité, mode famille."
         />
       </Helmet>
 
@@ -148,7 +146,8 @@ export default function Premium() {
             Va plus loin avec ton anti-gaspi
           </h1>
           <p className="text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
-            Recettes illimitées, mode famille, statistiques avancées — pour le prix d’un café tous les mois.
+            Recettes illimitées, mode famille, statistiques avancées — pour le prix d’un café tous
+            les mois.
           </p>
         </header>
 
@@ -173,8 +172,8 @@ export default function Premium() {
               <div className="rounded-2xl bg-amber-500/10 text-amber-700 dark:text-amber-300 p-6 flex items-center gap-3">
                 <Loader2 size={24} className="animate-spin" aria-hidden="true" />
                 <p className="text-sm">
-                  Paiement en attente de validation par Mollie. Cette page se mettra
-                  à jour automatiquement.
+                  Paiement en attente de validation par Mollie. Cette page se mettra à jour
+                  automatiquement.
                 </p>
               </div>
             ) : null}
@@ -190,7 +189,10 @@ export default function Premium() {
               Pour découvrir l’anti-gaspi tranquillement.
             </p>
             <p className="text-4xl font-bold text-gray-900 dark:text-white mb-6">
-              0&nbsp;€<span className="text-base font-normal text-gray-500 dark:text-gray-400">{NBSP}/ mois</span>
+              0&nbsp;€
+              <span className="text-base font-normal text-gray-500 dark:text-gray-400">
+                {NBSP}/ mois
+              </span>
             </p>
             <ul className="space-y-1 mb-2">
               {FREE_FEATURES.map((f) => (
@@ -213,7 +215,10 @@ export default function Premium() {
               Pour les foyers qui veulent vraiment réduire leur gaspi.
             </p>
             <p className="text-4xl font-bold text-gray-900 dark:text-white mb-1">
-              2,99&nbsp;€<span className="text-base font-normal text-gray-500 dark:text-gray-400">{NBSP}/ mois</span>
+              4,99&nbsp;€
+              <span className="text-base font-normal text-gray-500 dark:text-gray-400">
+                {NBSP}/ mois
+              </span>
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
               Sans engagement, annulable à tout moment.
@@ -232,9 +237,7 @@ export default function Premium() {
                 disabled={!!subscription?.canceled_at || busy}
                 className="w-full"
               >
-                {subscription?.canceled_at
-                  ? 'Annulation programmée'
-                  : 'Annuler mon abonnement'}
+                {subscription?.canceled_at ? 'Annulation programmée' : 'Annuler mon abonnement'}
               </Button>
             ) : (
               <Button
@@ -243,7 +246,7 @@ export default function Premium() {
                 loading={busy || isPending}
                 className="w-full"
               >
-                {isPending ? 'Paiement en cours…' : `Passer Premium — 2,99${NBSP}€ / mois`}
+                {isPending ? 'Paiement en cours…' : `Passer Premium — 4,99${NBSP}€ / mois`}
               </Button>
             )}
             <p className="text-center text-xs text-gray-500 dark:text-gray-400 mt-3 inline-flex items-center gap-1 justify-center w-full">
@@ -282,7 +285,9 @@ export default function Premium() {
             >
               <summary className="font-semibold text-gray-900 dark:text-white cursor-pointer list-none flex items-center justify-between gap-3">
                 <span>{item.q}</span>
-                <span className="text-brand-500 transition-transform group-open:rotate-45 text-xl leading-none">+</span>
+                <span className="text-brand-500 transition-transform group-open:rotate-45 text-xl leading-none">
+                  +
+                </span>
               </summary>
               <p className="mt-3 text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
                 {item.a}

@@ -65,7 +65,6 @@ export function useUserSettings() {
       }
     } catch (e) {
       if (import.meta.env.DEV) {
-        // eslint-disable-next-line no-console
         console.warn('[useUserSettings] fetch failed', e)
       }
       setError(e)
@@ -91,7 +90,7 @@ export function useUserSettings() {
       setSettings((prev) => ({ ...DEFAULTS, ...prev, ...data }))
       return data
     },
-    [user?.id],
+    [user?.id]
   )
 
   return {

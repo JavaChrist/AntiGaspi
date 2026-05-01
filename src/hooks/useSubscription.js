@@ -44,7 +44,6 @@ export function useSubscription() {
       setSubscription(data ?? null)
     } catch (e) {
       if (import.meta.env.DEV) {
-        // eslint-disable-next-line no-console
         console.warn('[useSubscription] fetch failed', e)
       }
       setError(e)
@@ -70,7 +69,7 @@ export function useSubscription() {
           table: 'subscriptions',
           filter: `user_id=eq.${user.id}`,
         },
-        () => fetchSub(),
+        () => fetchSub()
       )
       .subscribe()
     return () => {
@@ -89,12 +88,14 @@ export function useSubscription() {
   const subscribe = useCallback(async () => {
     const { data, error: invokeErr } = await supabase.functions.invoke(
       'mollie-create-subscription',
-      { body: {} },
+      { body: {} }
     )
     if (invokeErr) {
       const message =
-        (await invokeErr.context?.json?.()?.then?.((j) => j?.error).catch(() => null)) ||
-        invokeErr.message
+        (await invokeErr.context
+          ?.json?.()
+          ?.then?.((j) => j?.error)
+          .catch(() => null)) || invokeErr.message
       throw new Error(message || 'Impossible de démarrer le paiement.')
     }
     if (data?.error) throw new Error(data.error)
@@ -106,7 +107,7 @@ export function useSubscription() {
   const cancel = useCallback(async () => {
     const { data, error: invokeErr } = await supabase.functions.invoke(
       'mollie-cancel-subscription',
-      { body: {} },
+      { body: {} }
     )
     if (invokeErr) throw new Error(invokeErr.message)
     if (data?.error) throw new Error(data.error)
@@ -121,7 +122,7 @@ export function useSubscription() {
   const checkPaymentStatus = useCallback(async () => {
     const { data, error: invokeErr } = await supabase.functions.invoke(
       'mollie-check-payment-status',
-      { body: {} },
+      { body: {} }
     )
     if (invokeErr) throw new Error(invokeErr.message)
     if (data?.error) throw new Error(data.error)

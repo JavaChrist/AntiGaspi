@@ -39,7 +39,6 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     if (import.meta.env.DEV) {
-      // eslint-disable-next-line no-console
       console.error('[ErrorBoundary]', error, info)
     }
     this.setState({ error })
@@ -57,11 +56,9 @@ export default class ErrorBoundary extends Component {
     if (!this.state.hasError) return this.props.children
 
     const { errorId, error } = this.state
-    const mailSubject = encodeURIComponent(
-      `AntiGaspi — Bug ${errorId ?? ''}`,
-    )
+    const mailSubject = encodeURIComponent(`AntiGaspi — Bug ${errorId ?? ''}`)
     const mailBody = encodeURIComponent(
-      `Bonjour Christian,\n\nJ'ai rencontré une erreur sur AntiGaspi.\nIdentifiant : ${errorId ?? '-'}\n\nCe que je faisais : \n\nMerci !`,
+      `Bonjour Christian,\n\nJ'ai rencontré une erreur sur AntiGaspi.\nIdentifiant : ${errorId ?? '-'}\n\nCe que je faisais : \n\nMerci !`
     )
 
     return (
@@ -78,25 +75,18 @@ export default class ErrorBoundary extends Component {
               className="w-28 h-28 mx-auto rounded-full mb-6 opacity-90 shadow-xl"
             />
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-dlc-urgent/10 dark:bg-dlc-urgent/20 mb-4">
-              <AlertTriangle
-                size={28}
-                className="text-dlc-urgent"
-                aria-hidden="true"
-              />
+              <AlertTriangle size={28} className="text-dlc-urgent" aria-hidden="true" />
             </div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
               Oups, quelque chose s'est cassé
             </h1>
             <p className="text-gray-600 dark:text-gray-400 mb-2 leading-relaxed">
-              Désolé pour le pépin&nbsp;! L'erreur a été notée. Tu peux
-              réessayer, et si le problème persiste tu peux m'écrire en
-              transmettant l'identifiant ci-dessous.
+              Désolé pour le pépin&nbsp;! L'erreur a été notée. Tu peux réessayer, et si le problème
+              persiste tu peux m'écrire en transmettant l'identifiant ci-dessous.
             </p>
 
             {errorId && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
-                Identifiant d'erreur
-              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Identifiant d'erreur</p>
             )}
             {errorId && (
               <p className="font-mono text-sm bg-light-input dark:bg-dark-input rounded-xl px-4 py-2 inline-block mb-6 select-all">
@@ -108,11 +98,7 @@ export default class ErrorBoundary extends Component {
               <Button icon={RotateCcw} onClick={this.handleReset}>
                 Réessayer
               </Button>
-              <Button
-                variant="secondary"
-                icon={Home}
-                onClick={this.handleReload}
-              >
+              <Button variant="secondary" icon={Home} onClick={this.handleReload}>
                 Retour à l'accueil
               </Button>
             </div>
@@ -127,9 +113,7 @@ export default class ErrorBoundary extends Component {
 
             {import.meta.env.DEV && error && (
               <details className="mt-8 text-left text-xs text-gray-500 dark:text-gray-400">
-                <summary className="cursor-pointer">
-                  Détails techniques (dev only)
-                </summary>
+                <summary className="cursor-pointer">Détails techniques (dev only)</summary>
                 <pre className="mt-2 whitespace-pre-wrap break-all bg-light-input dark:bg-dark-input rounded-lg p-3">
                   {String(error?.stack || error?.message || error)}
                 </pre>

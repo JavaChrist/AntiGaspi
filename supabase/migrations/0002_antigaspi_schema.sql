@@ -8,7 +8,7 @@
 --   - recipes            : historique des recettes générées (Mistral AI)
 --   - shopping_items     : liste de courses partagée par household
 --   - usage_quotas       : compteur mensuel pour le freemium
---   - subscriptions      : abonnements Mollie premium 2,99 €/mois
+--   - subscriptions      : abonnements Mollie premium 4,99 €/mois
 --
 -- RLS obligatoire :
 --   - tables liées à un user        → auth.uid() = user_id

@@ -21,7 +21,7 @@ Plus de gâchis ! AntiGaspi t'aide à :
 ## 💰 Modèle économique
 
 - **Free** : 30 produits max + 5 recettes IA/mois + frigo solo
-- **Premium 2,99 €/mois** (Mollie) : illimité + mode famille + recettes avancées
+- **Premium 4,99 €/mois** (Mollie) : illimité + mode famille + recettes avancées + scan ticket illimité
 
 ---
 
@@ -54,7 +54,7 @@ npm run dev        # http://localhost:5173
 | **Mistral AI** | Génération recettes | [console.mistral.ai](https://console.mistral.ai/) |
 | **OpenFoodFacts** | Données produits par code-barres | Aucune clé requise (API publique) |
 | **Resend** | Emails alertes DLC | [resend.com](https://resend.com) |
-| **Mollie** | Abonnements 2,99 €/mois | [mollie.com](https://mollie.com) |
+| **Mollie** | Abonnements 4,99 €/mois | [mollie.com](https://mollie.com) |
 | **Plausible** | Analytics RGPD-friendly | [plausible.io](https://plausible.io) |
 
 ---

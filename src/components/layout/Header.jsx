@@ -55,7 +55,7 @@ export default function Header() {
     try {
       await signOut()
       toast.success('Vous êtes déconnecté')
-    } catch (e) {
+    } catch {
       toast.error('Erreur lors de la déconnexion')
     }
   }

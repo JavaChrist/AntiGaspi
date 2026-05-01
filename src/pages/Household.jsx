@@ -1,17 +1,7 @@
 import { useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
-import {
-  Users,
-  Mail,
-  UserPlus,
-  Crown,
-  X,
-  Copy,
-  Check,
-  LogOut,
-  Trash2,
-} from 'lucide-react'
+import { Users, Mail, UserPlus, Crown, X, Copy, Check, LogOut, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import Button from '../components/ui/Button.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
@@ -46,24 +36,19 @@ function CopyButton({ value }) {
 function MemberRow({ member, isOwnerView, householdOwnerId, onRemove }) {
   const isOwner = member.user_id === householdOwnerId
   const display =
-    member.email_hint ||
-    (member.is_self ? 'Toi' : `Membre #${member.user_id.slice(0, 6)}`)
+    member.email_hint || (member.is_self ? 'Toi' : `Membre #${member.user_id.slice(0, 6)}`)
 
   return (
     <li className="flex items-center justify-between gap-3 py-3 border-b border-light-border dark:border-dark-border last:border-0">
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-brand-600 dark:text-brand-400 font-semibold shrink-0">
-          {(member.email_hint || (member.is_self && 'M') || 'M')
-            .charAt(0)
-            .toUpperCase()}
+          {(member.email_hint || (member.is_self && 'M') || 'M').charAt(0).toUpperCase()}
         </div>
         <div className="min-w-0">
           <p className="font-medium text-gray-900 dark:text-white truncate">
             {display}
             {member.is_self && (
-              <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
-                (toi)
-              </span>
+              <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">(toi)</span>
             )}
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400 inline-flex items-center gap-1">
@@ -122,8 +107,7 @@ function InvitationRow({ invitation, onCancel, onShowLink }) {
           </span>
           {invitation.status === 'pending' && (
             <span className="ml-2">
-              expire le{' '}
-              {new Date(invitation.expires_at).toLocaleDateString('fr-FR')}
+              expire le {new Date(invitation.expires_at).toLocaleDateString('fr-FR')}
             </span>
           )}
         </p>
@@ -217,13 +201,10 @@ export default function Household() {
       } else {
         // Resend pas configuré → on affiche le lien
         setLastLink(result?.link ?? null)
-        toast.success(
-          'Invitation créée. Copie le lien et envoie-le à la personne invitée.',
-        )
+        toast.success('Invitation créée. Copie le lien et envoie-le à la personne invitée.')
       }
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Impossible de créer l\u2019invitation'
+      const message = err instanceof Error ? err.message : 'Impossible de créer l\u2019invitation'
       toast.error(message)
     } finally {
       setInviting(false)
@@ -256,8 +237,7 @@ export default function Household() {
       await removeMember(memberToRemove.user_id)
       toast.success('Membre retiré du foyer')
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Impossible de retirer ce membre'
+      const message = err instanceof Error ? err.message : 'Impossible de retirer ce membre'
       toast.error(message)
     } finally {
       setMemberToRemove(null)
@@ -269,8 +249,7 @@ export default function Household() {
       await leaveHousehold()
       toast.success('Tu as quitté le foyer')
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Impossible de quitter le foyer'
+      const message = err instanceof Error ? err.message : 'Impossible de quitter le foyer'
       toast.error(message)
     } finally {
       setConfirmLeave(false)
@@ -327,7 +306,8 @@ export default function Household() {
                         Inviter quelqu'un
                       </h2>
                       <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Saisis l'email de la personne. Elle recevra un lien pour rejoindre ton frigo.
+                        Saisis l'email de la personne. Elle recevra un lien pour rejoindre ton
+                        frigo.
                       </p>
                     </header>
                     <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-3">
@@ -370,11 +350,10 @@ export default function Household() {
                         Mode famille — réservé aux abonnés Premium
                       </h2>
                       <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-                        Le mode famille te permet d'inviter ta femme, tes
-                        enfants ou tes colocataires à partager ton frigo, ta
-                        liste de courses et tes recettes. C'est l'une des
-                        fonctionnalités phares du plan Premium à 2,99{'\u00a0'}€
-                        par mois.
+                        Le mode famille te permet d'inviter ta femme, tes enfants ou tes
+                        colocataires à partager ton frigo, ta liste de courses et tes recettes.
+                        C'est l'une des fonctionnalités phares du plan Premium à 4,99{'\u00a0'}€ par
+                        mois.
                       </p>
                     </header>
                     <ul className="text-sm text-gray-600 dark:text-gray-300 space-y-1 list-disc pl-5">
@@ -415,11 +394,7 @@ export default function Household() {
 
                 {!isOwner && (
                   <div className="pt-4 mt-4 border-t border-light-border dark:border-dark-border">
-                    <Button
-                      variant="secondary"
-                      icon={LogOut}
-                      onClick={() => setConfirmLeave(true)}
-                    >
+                    <Button variant="secondary" icon={LogOut} onClick={() => setConfirmLeave(true)}>
                       Quitter ce foyer
                     </Button>
                   </div>
@@ -475,8 +450,8 @@ export default function Household() {
               )}
 
               <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-                Vie privée : les autres membres ne voient que les emails associés à des invitations explicites.
-                {' '}
+                Vie privée : les autres membres ne voient que les emails associés à des invitations
+                explicites.{' '}
                 <Link to="/politique-confidentialite" className="text-brand-500 hover:underline">
                   En savoir plus.
                 </Link>

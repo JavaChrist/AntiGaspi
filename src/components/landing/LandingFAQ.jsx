@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils.js'
 const FAQS = [
   {
     q: 'AntiGaspi est-il vraiment gratuit ?',
-    a: 'Oui. Le plan gratuit te permet de suivre 30 produits, de générer 5 recettes IA par mois et d\u2019utiliser toutes les fonctions essentielles. Le Premium à 2,99 €/mois débloque l\u2019illimité et le mode famille — il n\u2019est pas obligatoire pour utiliser l\u2019app au quotidien.',
+    a: 'Oui. Le plan gratuit te permet de suivre 30 produits, de générer 5 recettes IA par mois, de scanner 1 ticket de caisse par mois et d\u2019utiliser toutes les fonctions essentielles. Le Premium à 4,99 €/mois débloque l\u2019illimité et le mode famille — il n\u2019est pas obligatoire pour utiliser l\u2019app au quotidien.',
   },
   {
     q: 'Que devient ma vie privée ?',

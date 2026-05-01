@@ -85,8 +85,8 @@ export function useHousehold() {
       }
 
       // 3. Membres et invitations en parallèle
-      const [{ data: members, error: memErr }, { data: invits, error: invErr }] =
-        await Promise.all([
+      const [{ data: members, error: memErr }, { data: invits, error: invErr }] = await Promise.all(
+        [
           supabase
             .from('household_members')
             .select('user_id, role, joined_at')
@@ -97,7 +97,8 @@ export function useHousehold() {
             .select('*')
             .eq('household_id', activeHousehold.id)
             .order('created_at', { ascending: false }),
-        ])
+        ]
+      )
 
       if (memErr) throw memErr
       if (invErr) throw invErr
@@ -106,7 +107,6 @@ export function useHousehold() {
       setInvitations(invits ?? [])
     } catch (e) {
       if (import.meta.env.DEV) {
-        // eslint-disable-next-line no-console
         console.warn('[useHousehold] fetch failed', e)
       }
       setError(e)
@@ -135,7 +135,7 @@ export function useHousehold() {
           table: 'household_members',
           filter: `household_id=eq.${household.id}`,
         },
-        () => fetchAll(),
+        () => fetchAll()
       )
       .on(
         'postgres_changes',
@@ -145,7 +145,7 @@ export function useHousehold() {
           table: 'household_invitations',
           filter: `household_id=eq.${household.id}`,
         },
-        () => fetchAll(),
+        () => fetchAll()
       )
       .subscribe()
 
@@ -168,7 +168,7 @@ export function useHousehold() {
       ...m,
       is_self: m.user_id === user?.id,
       email_hint:
-        m.user_id === user?.id ? user?.email ?? null : (acceptedByMap.get(m.user_id) ?? null),
+        m.user_id === user?.id ? (user?.email ?? null) : (acceptedByMap.get(m.user_id) ?? null),
     }))
   }, [rawMembers, invitations, user?.id, user?.email])
 
@@ -207,10 +207,7 @@ export function useHousehold() {
       }
 
       if (!res.ok) {
-        const message =
-          body?.error ||
-          body?.message ||
-          `Erreur Edge Function (HTTP ${res.status})`
+        const message = body?.error || body?.message || `Erreur Edge Function (HTTP ${res.status})`
         const err = new Error(message)
         err.code = body?.code
         err.status = res.status
@@ -220,7 +217,7 @@ export function useHousehold() {
       await fetchAll()
       return body
     },
-    [household, fetchAll],
+    [household, fetchAll]
   )
 
   const cancelInvitation = useCallback(
@@ -232,7 +229,7 @@ export function useHousehold() {
       if (updateErr) throw updateErr
       await fetchAll()
     },
-    [fetchAll],
+    [fetchAll]
   )
 
   const removeMember = useCallback(
@@ -249,7 +246,7 @@ export function useHousehold() {
       if (deleteErr) throw deleteErr
       await fetchAll()
     },
-    [household, fetchAll],
+    [household, fetchAll]
   )
 
   const leaveHousehold = useCallback(async () => {

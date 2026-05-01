@@ -5,6 +5,7 @@ import Button from '../ui/Button.jsx'
 const FREE_PERKS = [
   'Jusqu\u2019à 30 produits suivis',
   '5 recettes IA Mistral / mois',
+  '1 scan de ticket de caisse / mois',
   'Liste de courses solo',
   'Notifications email avant la DLC',
   'Statistiques anti-gaspi',
@@ -14,6 +15,7 @@ const FREE_PERKS = [
 const PREMIUM_PERKS = [
   'Produits illimités',
   'Recettes IA illimitées',
+  'Scan ticket de caisse illimité',
   'Mode famille (jusqu\u2019à 6 membres)',
   'Liste de courses partagée',
   'Support prioritaire',
@@ -87,7 +89,7 @@ export default function LandingPricing() {
               Pour les foyers et ceux qui veulent tout débloquer
             </p>
             <div className="mb-6">
-              <span className="text-4xl font-extrabold">2,99&nbsp;€</span>
+              <span className="text-4xl font-extrabold">4,99&nbsp;€</span>
               <span className="text-white/80"> / mois</span>
             </div>
 

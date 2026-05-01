@@ -1,6 +1,7 @@
 import js from '@eslint/js'
 import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
+import globals from 'globals'
 
 export default [
   js.configs.recommended,
@@ -13,12 +14,10 @@ export default [
         ecmaFeatures: { jsx: true },
       },
       globals: {
-        window: 'readonly',
-        document: 'readonly',
-        navigator: 'readonly',
-        localStorage: 'readonly',
-        fetch: 'readonly',
-        console: 'readonly',
+        // Tous les globals navigateur (window, document, setTimeout,
+        // CustomEvent, FileReader, Image, URL, etc.)
+        ...globals.browser,
+        // process pour les helpers Vite (import.meta.env via process.env)
         process: 'readonly',
       },
     },

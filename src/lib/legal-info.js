@@ -98,7 +98,7 @@ export const LEGAL_INFO = {
 
   // -------- Premium / Mollie --------
   premium: {
-    priceMonthlyEur: 2.99,
+    priceMonthlyEur: 4.99,
     paymentProvider: 'Mollie B.V. (Pays-Bas)',
     billingCurrency: 'EUR',
     billingFrequency: 'mensuelle, sans engagement',

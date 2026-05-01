@@ -74,7 +74,7 @@ export default function Landing() {
               {
                 '@type': 'Offer',
                 name: 'Plan Premium',
-                price: '2.99',
+                price: '4.99',
                 priceCurrency: 'EUR',
               },
             ],
