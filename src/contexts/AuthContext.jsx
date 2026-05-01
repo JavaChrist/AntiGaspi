@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
+import { setSentryUser } from '../lib/sentry.js'
 
 const AuthContext = createContext(null)
 
@@ -28,10 +29,12 @@ export function AuthProvider({ children }) {
           if (!mounted) return
           setSession(null)
           setUser(null)
+          setSentryUser(null)
         } else {
           if (!mounted) return
           setSession(data.session)
           setUser(data.session?.user ?? null)
+          setSentryUser(data.session?.user ?? null)
         }
       } catch (err) {
         if (import.meta.env.DEV) {
@@ -40,6 +43,7 @@ export function AuthProvider({ children }) {
         if (!mounted) return
         setSession(null)
         setUser(null)
+        setSentryUser(null)
       } finally {
         if (mounted) setLoading(false)
       }
@@ -53,6 +57,7 @@ export function AuthProvider({ children }) {
       if (!mounted) return
       setSession(newSession)
       setUser(newSession?.user ?? null)
+      setSentryUser(newSession?.user ?? null)
     })
 
     /**
@@ -82,6 +87,7 @@ export function AuthProvider({ children }) {
         if (mounted) {
           setSession(null)
           setUser(null)
+          setSentryUser(null)
         }
       }
     }
@@ -105,10 +111,7 @@ export function AuthProvider({ children }) {
     // emailRedirectTo construit dynamiquement le lien du mail de confirmation
     // → fonctionne en dev (localhost) ET en prod sans dépendre uniquement
     // du Site URL Supabase. Doit être whitelisté dans les Redirect URLs Supabase.
-    const redirectTo =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/login`
-        : undefined
+    const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined
     const { data, error } = await supabase.auth.signUp({
       email,
       password,

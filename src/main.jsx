@@ -5,7 +5,12 @@ import { HelmetProvider } from 'react-helmet-async'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { runBootCleanup } from './lib/boot-cleanup.js'
+import { initSentry } from './lib/sentry.js'
 import './index.css'
+
+// Sentry doit être initialisé avant toute autre chose pour pouvoir
+// capter les erreurs dès le boot (no-op en dev ou sans DSN configuré).
+initSentry()
 
 // Cleanup défensif en background : désinscrit les SW orphelins
 // d'anciennes versions et purge les caches obsolètes.

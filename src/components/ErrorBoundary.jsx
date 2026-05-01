@@ -2,12 +2,12 @@ import { Component } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { AlertTriangle, RotateCcw, Home, Mail } from 'lucide-react'
 import Button from './ui/Button.jsx'
+import { captureException } from '../lib/sentry.js'
 
 /**
- * Génère un identifiant court (8 chars) à donner à l'utilisateur en cas
- * d'erreur, pour que Christian puisse retrouver le souci dans les logs.
- * Pas besoin que ce soit cryptographique : juste lisible et unique
- * dans la session.
+ * Fallback : génère un identifiant court (8 chars) quand Sentry n'est pas
+ * actif (dev ou DSN manquant). Sinon on préfère l'event ID Sentry pour
+ * que Christian puisse retrouver le bug en 1 clic dans le dashboard.
  */
 function generateErrorId() {
   return Math.random().toString(36).slice(2, 10).toUpperCase()
@@ -41,7 +41,18 @@ export default class ErrorBoundary extends Component {
     if (import.meta.env.DEV) {
       console.error('[ErrorBoundary]', error, info)
     }
-    this.setState({ error })
+
+    // Envoie l'erreur à Sentry et utilise son event ID comme identifiant
+    // affiché à l'utilisateur (plus utile pour le support).
+    const sentryId = captureException(error, {
+      contexts: { react: { componentStack: info?.componentStack } },
+      tags: { boundary: 'global' },
+    })
+
+    this.setState({
+      error,
+      errorId: sentryId || this.state.errorId,
+    })
   }
 
   handleReset = () => {

@@ -8,6 +8,24 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ## [Unreleased]
 
 ### Ajouté
+- **Sentry monitoring** : remontée automatique des erreurs JavaScript en
+  production (runtime, ErrorBoundary, promesses rejetées) avec stack
+  trace, navigateur, URL et identifiant utilisateur (anonymisé).
+  - Wrapper `lib/sentry.js` : init conditionnelle (prod + DSN défini),
+    filtres pour ignorer les erreurs déjà gérées (refresh tokens
+    expirés, AbortError, ResizeObserver, etc.), helpers
+    `captureException`, `setSentryUser`, `addBreadcrumb`.
+  - Branchement dans `ErrorBoundary` : l'`event_id` Sentry remplace
+    l'identifiant aléatoire local pour faciliter le suivi support.
+  - Identification utilisateur dans `AuthContext` après login + nettoyée
+    après logout.
+  - CSP `vercel.json` mise à jour pour autoriser `*.sentry.io` et ses
+    sous-domaines `ingest.{de,us}.sentry.io`.
+  - `vite.config.js` : injection automatique de la version `package.json`
+    comme `release` Sentry (utile pour grouper les bugs par déploiement).
+  - Tree-shaké du bundle si `VITE_SENTRY_DSN` est absent → 0 ko de poids
+    superflu en local.
+
 - **Plan de menus de la semaine** : 7 dîners générés par Mistral en
   utilisant en priorité les produits qui périment, avec extraction
   automatique des ingrédients manquants vers la liste de courses.

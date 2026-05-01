@@ -115,6 +115,38 @@ Cela permet de calculer un **funnel** : visiteurs → inscriptions → checkout 
 
 ---
 
+## 🐛 Monitoring erreurs — Sentry
+
+[Sentry](https://sentry.io) est branché en production pour remonter automatiquement toutes les erreurs JavaScript non gérées (runtime, ErrorBoundary React, promesses rejetées) avec stack trace, navigateur, URL et identifiant utilisateur.
+
+### Setup (5 min)
+
+1. Créer un compte gratuit sur [sentry.io](https://sentry.io) (Developer plan : 5 000 events/mois gratuits).
+2. Créer un projet **React** → copier le **DSN** fourni.
+3. Côté Vercel → **Project Settings → Environment Variables** : ajouter
+   ```
+   VITE_SENTRY_DSN=https://xxxxxx@oXXXXXX.ingest.de.sentry.io/XXXXXX
+   ```
+   pour l'environnement **Production** uniquement (laisser vide en Preview/Development pour ne rien envoyer).
+4. Optionnel : ajouter aussi `VITE_APP_VERSION` (par défaut `0.2.0` depuis `package.json`) pour grouper les bugs par release.
+5. Redéployer.
+
+C'est tout — Sentry démarre automatiquement, identifie l'utilisateur après login (via `auth.uid()`), et ignore les erreurs déjà filtrées (refresh tokens expirés, perte réseau, ResizeObserver, etc.).
+
+### Comportement
+
+- **Dev (`npm run dev`)** : Sentry est désactivé, les erreurs vont dans la console comme avant.
+- **Prod sans `VITE_SENTRY_DSN`** : Sentry est désactivé, aucun appel réseau.
+- **Prod avec DSN** : Sentry init, identifie l'user après login, capture les erreurs ErrorBoundary + promesses rejetées.
+
+L'`event_id` Sentry est affiché à l'utilisateur sur la page d'erreur 500, ce qui permet de retrouver le bug en 1 clic depuis l'email du support.
+
+### CSP
+
+Les domaines `*.sentry.io`, `*.ingest.sentry.io`, `*.ingest.de.sentry.io` et `*.ingest.us.sentry.io` sont déjà autorisés dans la `Content-Security-Policy` de `vercel.json`.
+
+---
+
 ## 🌐 Domaine de production
 
 Pour le lancement, basculer de `anti-gaspi.vercel.app` vers un vrai domaine renforce la confiance (paiements Mollie, partage de liens, image de marque).
