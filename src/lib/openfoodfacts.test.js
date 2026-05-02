@@ -26,7 +26,7 @@ describe('searchProductByName', () => {
   it('nettoie les indications de poids/volume avant la recherche', async () => {
     const fetchSpy = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ products: [] }),
+      json: () => Promise.resolve({ hits: [] }),
     })
     globalThis.fetch = fetchSpy
 
@@ -34,19 +34,20 @@ describe('searchProductByName', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     const url = fetchSpy.mock.calls[0][0]
-    expect(url).toContain('search_terms=Pain+complet')
+    expect(url).toContain('search.openfoodfacts.org')
+    expect(url).toContain('q=Pain+complet')
     expect(url).not.toContain('500G')
   })
 
-  it('retourne le premier produit normalisé avec son image', async () => {
+  it('retourne le premier hit normalisé avec son image (format Search-a-licious)', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve({
-          products: [
+          hits: [
             {
               product_name_fr: 'Pain complet bio',
-              brands: 'Marque A, Marque B',
+              brands: ['Marque A', 'Marque B'],
               image_front_url: 'https://example.com/pain.jpg',
               categories_tags: ['en:breads', 'en:whole-breads'],
             },
@@ -65,10 +66,31 @@ describe('searchProductByName', () => {
     })
   })
 
-  it("retourne { found: false } quand l'API ne renvoie aucun produit", async () => {
+  it('préfère le 1er hit qui a une image, ignore ceux sans', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ products: [] }),
+      json: () =>
+        Promise.resolve({
+          hits: [
+            { product_name: 'Sans photo', brands: ['X'] },
+            {
+              product_name: 'Avec photo',
+              brands: ['Y'],
+              image_front_url: 'https://example.com/y.jpg',
+            },
+          ],
+        }),
+    })
+
+    const result = await searchProductByName('test')
+    expect(result.name).toBe('Avec photo')
+    expect(result.image).toBe('https://example.com/y.jpg')
+  })
+
+  it("retourne { found: false } quand l'API ne renvoie aucun hit", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ hits: [] }),
     })
 
     const result = await searchProductByName('xyzqwertynonexistent')

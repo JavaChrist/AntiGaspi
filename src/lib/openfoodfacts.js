@@ -99,12 +99,18 @@ function extractCategory(product) {
 }
 
 /**
- * Extrait la marque (premier élément si liste séparée par virgules)
- * @param {{ brands?: string }} product
+ * Extrait la marque (premier élément si liste séparée par virgules
+ * pour l'ancienne API, ou 1ᵉʳ élément du tableau pour Search-a-licious)
+ * @param {{ brands?: string|string[] }} product
  * @returns {string|null}
  */
 function extractBrand(product) {
-  const brands = pickFirstNonEmpty(product?.brands)
+  const raw = product?.brands
+  if (Array.isArray(raw)) {
+    const first = raw.find((b) => typeof b === 'string' && b.trim())
+    return first ? first.trim() : null
+  }
+  const brands = pickFirstNonEmpty(raw)
   if (!brands) return null
   return brands.split(',')[0].trim() || null
 }
@@ -206,10 +212,15 @@ export async function fetchProductByBarcode(barcode, options = {}) {
 // Recherche par nom de produit (utile pour l'enrichissement
 // post-OCR : Pixtral nous donne juste le nom français lu sur le
 // ticket, on cherche la meilleure correspondance OFF pour
-// récupérer la photo + la marque réelles)
+// récupérer la photo + la marque réelles).
+//
+// On utilise Search-a-licious (l'infra Elasticsearch d'OFF) plutôt
+// que l'ancien cgi/search.pl qui est régulièrement en panne et n'a
+// pas de tri par pertinence par défaut.
+// Doc : https://search.openfoodfacts.org/docs
 // ============================================================
 
-const OFF_SEARCH_URL = 'https://world.openfoodfacts.org/cgi/search.pl'
+const OFF_SEARCH_URL = 'https://search.openfoodfacts.org/search'
 
 const SEARCH_FIELDS = [
   'product_name',
@@ -272,14 +283,12 @@ export async function searchProductByName(name, options = {}) {
   }
 
   try {
+    // Search-a-licious : on demande 5 résultats pour pouvoir tomber
+    // sur le 1ᵉʳ qui a effectivement une image (certains produits
+    // populaires n'ont pas de photo téléchargée).
     const params = new URLSearchParams({
-      search_terms: query,
-      search_simple: '1',
-      action: 'process',
-      json: '1',
-      page_size: '1',
-      sort_by: 'unique_scans_n',
-      lc: 'fr',
+      q: query,
+      page_size: '5',
       fields: SEARCH_FIELDS,
     })
     const url = `${OFF_SEARCH_URL}?${params.toString()}`
@@ -301,11 +310,14 @@ export async function searchProductByName(name, options = {}) {
     }
 
     const data = await response.json()
-    const product = Array.isArray(data?.products) ? data.products[0] : null
+    const hits = Array.isArray(data?.hits) ? data.hits : []
+    if (hits.length === 0) return { ...EMPTY_RESULT }
 
-    if (!product) return { ...EMPTY_RESULT }
-
-    return normalizeProduct(product)
+    // Préférer la 1ʳᵉ correspondance qui a une image, sinon la 1ʳᵉ tout court
+    const withImage = hits.find(
+      (h) => h?.image_front_url || h?.image_front_small_url || h?.image_url
+    )
+    return normalizeProduct(withImage ?? hits[0])
   } catch (error) {
     if (import.meta.env.DEV) {
       console.warn('[OpenFoodFacts] search erreur :', error?.message || error)
