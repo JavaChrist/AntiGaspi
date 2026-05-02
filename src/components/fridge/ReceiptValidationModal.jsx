@@ -90,7 +90,10 @@ async function enrichRowsWithPhotos(rows, setRows, signal) {
       const row = rows[idx]
       if (signal.aborted) return
       try {
-        const result = await searchProductByName(row.name, { signal })
+        const result = await searchProductByName(row.name, {
+          signal,
+          category: row.category,
+        })
         if (signal.aborted) return
         setRows((prev) =>
           prev.map((r) =>

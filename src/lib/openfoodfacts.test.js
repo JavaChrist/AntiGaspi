@@ -48,7 +48,25 @@ describe('searchProductByName', () => {
 
     const [, opts] = invokeMock.mock.calls[0]
     expect(opts.body.query).toBe('Yaourt nature')
-    expect(opts.body.page_size).toBe(5)
+    expect(opts.body.page_size).toBe(8)
+  })
+
+  it("propage l'indice de catégorie quand fourni", async () => {
+    invokeMock.mockResolvedValue({ data: { found: false }, error: null })
+
+    await searchProductByName('Yaourt nature', { category: 'laitages' })
+
+    const [, opts] = invokeMock.mock.calls[0]
+    expect(opts.body.category).toBe('laitages')
+  })
+
+  it('omet la catégorie quand non fournie', async () => {
+    invokeMock.mockResolvedValue({ data: { found: false }, error: null })
+
+    await searchProductByName('Pain complet')
+
+    const [, opts] = invokeMock.mock.calls[0]
+    expect(opts.body.category).toBeUndefined()
   })
 
   it("retourne directement l'objet renvoyé par l'Edge Function quand found=true", async () => {

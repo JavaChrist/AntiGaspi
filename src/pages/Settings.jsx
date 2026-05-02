@@ -226,33 +226,50 @@ export default function Settings() {
   }
 
   // -------------- Enrichissement photos OFF --------------
-  // Pour les produits sans image_url (ex: ajoutés via OCR ticket avant
-  // le branchement OFF, ou dont la recherche initiale n'a rien trouvé).
   // Concurrence limitée à 4 pour rester poli avec OpenFoodFacts.
-  const handleEnrichPhotos = async () => {
-    const missing = (products || []).filter((p) => !p.image_url && p.name)
-    if (missing.length === 0) {
-      toast.info('Tous tes produits ont déjà une photo.')
+  // Si forceRefresh = true, ré-enrichit TOUS les produits (utile pour
+  // remplacer les mauvais matches après amélioration de l'algo de
+  // pertinence) ; sinon traite uniquement les produits sans image_url.
+  const enrichPhotos = async ({ forceRefresh = false } = {}) => {
+    const targets = (products || []).filter((p) => {
+      if (!p.name) return false
+      return forceRefresh ? true : !p.image_url
+    })
+    if (targets.length === 0) {
+      toast.info(
+        forceRefresh ? 'Aucun produit dans le frigo.' : 'Tous tes produits ont déjà une photo.'
+      )
       return
     }
 
     setEnriching(true)
-    setEnrichProgress({ done: 0, total: missing.length })
+    setEnrichProgress({ done: 0, total: targets.length })
 
     let updated = 0
+    let cleared = 0
     let notFound = 0
     let cursor = 0
     const concurrency = 4
 
     const worker = async () => {
-      while (cursor < missing.length) {
+      while (cursor < targets.length) {
         const idx = cursor++
-        const product = missing[idx]
+        const product = targets[idx]
         try {
-          const result = await searchProductByName(product.name)
+          const result = await searchProductByName(product.name, {
+            category: product.category,
+          })
           if (result.found && result.image) {
-            await updateProduct(product.id, { image_url: result.image })
-            updated += 1
+            // Skip si l'image est déjà la même (pas de round-trip DB inutile)
+            if (result.image !== product.image_url) {
+              await updateProduct(product.id, { image_url: result.image })
+              updated += 1
+            }
+          } else if (forceRefresh && product.image_url) {
+            // En mode rafraîchissement : si plus rien de pertinent,
+            // on retire la mauvaise photo plutôt que de la garder.
+            await updateProduct(product.id, { image_url: null })
+            cleared += 1
           } else {
             notFound += 1
           }
@@ -269,15 +286,22 @@ export default function Settings() {
     setEnriching(false)
     setEnrichProgress({ done: 0, total: 0 })
 
-    if (updated > 0) {
-      toast.success(
-        `${updated} photo${updated > 1 ? 's' : ''} récupérée${updated > 1 ? 's' : ''}` +
-          (notFound > 0 ? ` (${notFound} introuvable${notFound > 1 ? 's' : ''})` : '')
-      )
+    const parts = []
+    if (updated > 0)
+      parts.push(`${updated} photo${updated > 1 ? 's' : ''} mise${updated > 1 ? 's' : ''} à jour`)
+    if (cleared > 0)
+      parts.push(`${cleared} photo${cleared > 1 ? 's' : ''} retirée${cleared > 1 ? 's' : ''}`)
+    if (notFound > 0) parts.push(`${notFound} introuvable${notFound > 1 ? 's' : ''}`)
+
+    if (updated > 0 || cleared > 0) {
+      toast.success(parts.join(' · '))
     } else {
-      toast.warning('Aucune photo trouvée pour tes produits sur OpenFoodFacts.')
+      toast.warning('Aucune correspondance fiable trouvée sur OpenFoodFacts.')
     }
   }
+
+  const handleEnrichPhotos = () => enrichPhotos({ forceRefresh: false })
+  const handleRefreshAllPhotos = () => enrichPhotos({ forceRefresh: true })
 
   // -------------- Export RGPD --------------
   const handleExport = async () => {
@@ -492,6 +516,7 @@ export default function Settings() {
 
         {/* Outils du frigo */}
         {(() => {
+          const totalProducts = (products || []).filter((p) => p.name).length
           const missingCount = (products || []).filter((p) => !p.image_url && p.name).length
           return (
             <SectionCard
@@ -499,21 +524,35 @@ export default function Settings() {
               title="Photos des produits"
               description={
                 missingCount === 0
-                  ? 'Tous tes produits ont une photo.'
+                  ? 'Tous tes produits ont une photo. Tu peux les rafraîchir si certaines te semblent incorrectes.'
                   : `${missingCount} produit${missingCount > 1 ? 's' : ''} sans photo. Récupère-les depuis OpenFoodFacts en un clic.`
               }
             >
-              <Button
-                variant="secondary"
-                icon={ImageIcon}
-                loading={enriching}
-                disabled={missingCount === 0 || enriching}
-                onClick={handleEnrichPhotos}
-              >
-                {enriching
-                  ? `Recherche en cours… (${enrichProgress.done}/${enrichProgress.total})`
-                  : 'Récupérer les photos manquantes'}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  icon={ImageIcon}
+                  loading={enriching}
+                  disabled={missingCount === 0 || enriching}
+                  onClick={handleEnrichPhotos}
+                >
+                  {enriching
+                    ? `Recherche en cours… (${enrichProgress.done}/${enrichProgress.total})`
+                    : 'Récupérer les photos manquantes'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  icon={ImageIcon}
+                  disabled={totalProducts === 0 || enriching}
+                  onClick={handleRefreshAllPhotos}
+                >
+                  Rafraîchir toutes les photos
+                </Button>
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Le bouton « Rafraîchir » remplace les photos par celles correspondant exactement au
+                nom du produit, et retire celles trop incertaines.
+              </p>
             </SectionCard>
           )
         })()}

@@ -55,8 +55,26 @@ const REQUEST_TIMEOUT_MS = 6000
 
 const RequestSchema = z.object({
   query: z.string().min(2).max(120),
-  page_size: z.number().int().min(1).max(20).optional().default(5),
+  page_size: z.number().int().min(1).max(20).optional().default(8),
+  // Catégorie Mistral (fruits, legumes, viandes, poissons, laitages,
+  // boulangerie, epicerie, surgeles, boissons, autres) — sert de
+  // bonus de score, pas de filtre dur (Mistral se trompe parfois).
+  category: z.string().max(40).optional(),
 })
+
+// Mapping catégorie Mistral → tags OFF (categories_tags). Si un hit
+// contient un de ces tags, on lui accorde un bonus.
+const CATEGORY_HINTS: Record<string, string[]> = {
+  fruits: ['en:fruits', 'fruits'],
+  legumes: ['en:vegetables', 'vegetables', 'légumes', 'legumes'],
+  viandes: ['en:meats', 'meats', 'viandes'],
+  poissons: ['en:fishes', 'en:seafood', 'poissons', 'fish'],
+  laitages: ['en:dairies', 'dairies', 'laitages', 'fromages', 'yaourt'],
+  boulangerie: ['en:breads', 'breads', 'pains', 'boulangerie'],
+  epicerie: ['en:groceries', 'épicerie'],
+  surgeles: ['en:frozen-foods', 'frozen', 'surgelés'],
+  boissons: ['en:beverages', 'beverages', 'boissons'],
+}
 
 // ============================================================
 // Helpers
@@ -137,6 +155,80 @@ const NOT_FOUND = {
 }
 
 // ============================================================
+// Validation de pertinence
+// ============================================================
+
+// Stop-words FR à ignorer dans le matching (sans valeur sémantique)
+const STOP_WORDS = new Set([
+  'de', 'du', 'des', 'la', 'le', 'les', 'un', 'une', 'au', 'aux',
+  'et', 'ou', 'a', 'à', 'en', 'sur', 'par', 'pour', 'avec', 'sans',
+  'd', 'l', 's',
+])
+
+function normalizeText(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '') // retire les accents
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function significantWords(s: string): string[] {
+  return normalizeText(s)
+    .split(' ')
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
+}
+
+/**
+ * Calcule un score de pertinence d'un hit OFF par rapport à la query.
+ * Retourne 0 si la pertinence est trop faible (rejet).
+ *
+ * Règles :
+ *  - 70 %+ des mots significatifs de la query doivent apparaître dans
+ *    le nom du produit (product_name + product_name_fr) → sinon 0
+ *  - Bonus +1 par catégorie OFF qui matche le hint Mistral
+ *  - Bonus +0.5 si une image est présente
+ */
+function scoreHit(query: string, category: string | undefined, hit: any): number {
+  const queryWords = significantWords(query)
+  if (queryWords.length === 0) return 0
+
+  const productName = normalizeText(
+    `${hit?.product_name_fr || ''} ${hit?.product_name || ''} ${hit?.generic_name_fr || ''}`,
+  )
+  if (!productName) return 0
+
+  const matched = queryWords.filter((w) => productName.includes(w))
+  const matchRatio = matched.length / queryWords.length
+
+  // Seuil dur : sans 70 % de matching, c'est un faux match → rejet
+  if (matchRatio < 0.7) return 0
+
+  let score = matchRatio * 10
+
+  // Bonus catégorie
+  if (category && CATEGORY_HINTS[category]) {
+    const tags = Array.isArray(hit?.categories_tags) ? hit.categories_tags : []
+    const tagsLower = tags.map((t: string) => String(t).toLowerCase())
+    const cats = String(hit?.categories || '').toLowerCase()
+    const hints = CATEGORY_HINTS[category]
+    const hasMatch = hints.some(
+      (h) => tagsLower.some((t) => t.includes(h)) || cats.includes(h),
+    )
+    if (hasMatch) score += 2
+  }
+
+  // Bonus image présente
+  if (hit?.image_front_url || hit?.image_front_small_url || hit?.image_url) {
+    score += 0.5
+  }
+
+  return score
+}
+
+// ============================================================
 // Handler principal
 // ============================================================
 
@@ -197,11 +289,27 @@ serve(async (req: Request) => {
       return jsonResponse(200, NOT_FOUND)
     }
 
-    // Préfère le 1ᵉʳ hit qui a une image, sinon le top match
-    const withImage = hits.find(
-      (h: any) => h?.image_front_url || h?.image_front_small_url || h?.image_url,
-    )
-    return jsonResponse(200, normalizeHit(withImage ?? hits[0]))
+    // Score chaque hit, garde le meilleur (≥ seuil de pertinence)
+    let bestHit: any = null
+    let bestScore = 0
+    for (const hit of hits) {
+      const s = scoreHit(body.query, body.category, hit)
+      if (s > bestScore) {
+        bestScore = s
+        bestHit = hit
+      }
+    }
+
+    if (!bestHit) {
+      // Aucun hit suffisamment pertinent → mieux vaut pas de photo
+      // qu'une mauvaise photo (fromage blanc → boîte de thon).
+      console.log(
+        `[search-product] no relevant match for "${body.query}" (${hits.length} hits scored 0)`,
+      )
+      return jsonResponse(200, NOT_FOUND)
+    }
+
+    return jsonResponse(200, normalizeHit(bestHit))
   } catch (err) {
     console.warn('[search-product] erreur réseau :', err?.message || err)
     return jsonResponse(200, NOT_FOUND)

@@ -256,18 +256,21 @@ function sanitizeQuery(raw) {
  * - réseau / timeout / erreur HTTP
  *
  * @param {string} name - Nom du produit en français (ex: "Pain complet")
- * @param {{ signal?: AbortSignal, timeoutMs?: number }} [options]
+ * @param {{ signal?: AbortSignal, category?: string }} [options]
+ *   - `category` : indice optionnel (fruits, legumes, viandes, poissons,
+ *     laitages, boulangerie, epicerie, surgeles, boissons) pour
+ *     améliorer la pertinence du matching côté Edge Function
  * @returns {Promise<{ name: string|null, brand: string|null, image: string|null, category: string|null, found: boolean }>}
  */
 export async function searchProductByName(name, options = {}) {
   const query = sanitizeQuery(name)
   if (!query) return { ...EMPTY_RESULT }
 
-  const { signal: externalSignal } = options
+  const { signal: externalSignal, category } = options
 
   try {
     const { data, error } = await supabase.functions.invoke('search-product', {
-      body: { query, page_size: 5 },
+      body: { query, page_size: 8, category: category || undefined },
       signal: externalSignal,
     })
 
