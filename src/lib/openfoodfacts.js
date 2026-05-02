@@ -88,7 +88,10 @@ function extractCategory(product) {
   // Fallback : champ texte categories ("Aliments,Produits laitiers,Laits")
   const fallback = pickFirstNonEmpty(product?.categories)
   if (fallback) {
-    const parts = fallback.split(',').map((p) => p.trim()).filter(Boolean)
+    const parts = fallback
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean)
     return parts[parts.length - 1] || null
   }
 
@@ -117,13 +120,13 @@ function normalizeProduct(product) {
       product?.product_name_fr,
       product?.product_name,
       product?.generic_name_fr,
-      product?.generic_name,
+      product?.generic_name
     ),
     brand: extractBrand(product),
     image: pickFirstNonEmpty(
       product?.image_front_url,
       product?.image_front_small_url,
-      product?.image_url,
+      product?.image_url
     ),
     category: extractCategory(product),
     found: true,
@@ -189,6 +192,123 @@ export async function fetchProductByBarcode(barcode, options = {}) {
   } catch (error) {
     if (import.meta.env.DEV) {
       console.warn('[OpenFoodFacts] Erreur réseau :', error?.message || error)
+    }
+    return { ...EMPTY_RESULT }
+  } finally {
+    clearTimeout(timeoutId)
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort)
+    }
+  }
+}
+
+// ============================================================
+// Recherche par nom de produit (utile pour l'enrichissement
+// post-OCR : Pixtral nous donne juste le nom français lu sur le
+// ticket, on cherche la meilleure correspondance OFF pour
+// récupérer la photo + la marque réelles)
+// ============================================================
+
+const OFF_SEARCH_URL = 'https://world.openfoodfacts.org/cgi/search.pl'
+
+const SEARCH_FIELDS = [
+  'product_name',
+  'product_name_fr',
+  'brands',
+  'image_front_url',
+  'image_front_small_url',
+  'image_url',
+  'categories',
+  'categories_tags',
+].join(',')
+
+/**
+ * Nettoie un nom de produit pour la recherche OFF :
+ * - retire les chiffres de quantité ("Pain 500G" → "Pain")
+ * - normalise les espaces multiples
+ * - tronque à 60 caractères (au-delà la pertinence chute)
+ *
+ * @param {string} raw
+ * @returns {string|null}
+ */
+function sanitizeQuery(raw) {
+  if (!raw || typeof raw !== 'string') return null
+  const cleaned = raw
+    // Retire les indications de poids/volume courantes : 500g, 1.5L, 6x125g, etc.
+    .replace(/\b\d+([.,]\d+)?\s?(g|kg|ml|cl|l|x)\b/gi, ' ')
+    // Retire les caractères techniques superflus
+    .replace(/[^\p{L}\p{N}\s'-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60)
+  return cleaned.length >= 2 ? cleaned : null
+}
+
+/**
+ * Cherche un produit OpenFoodFacts par nom (texte libre).
+ *
+ * Ne lève jamais d'erreur réseau : retourne `{ found: false }` si :
+ * - la requête est vide
+ * - aucun résultat
+ * - réseau / timeout / erreur HTTP
+ *
+ * @param {string} name - Nom du produit en français (ex: "Pain complet")
+ * @param {{ signal?: AbortSignal, timeoutMs?: number }} [options]
+ * @returns {Promise<{ name: string|null, brand: string|null, image: string|null, category: string|null, found: boolean }>}
+ */
+export async function searchProductByName(name, options = {}) {
+  const query = sanitizeQuery(name)
+  if (!query) return { ...EMPTY_RESULT }
+
+  const { signal: externalSignal, timeoutMs = DEFAULT_TIMEOUT_MS } = options
+
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
+
+  const onExternalAbort = () => controller.abort()
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort()
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+  }
+
+  try {
+    const params = new URLSearchParams({
+      search_terms: query,
+      search_simple: '1',
+      action: 'process',
+      json: '1',
+      page_size: '1',
+      sort_by: 'unique_scans_n',
+      lc: 'fr',
+      fields: SEARCH_FIELDS,
+    })
+    const url = `${OFF_SEARCH_URL}?${params.toString()}`
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': USER_AGENT,
+      },
+      signal: controller.signal,
+    })
+
+    if (!response.ok) {
+      if (import.meta.env.DEV) {
+        console.warn(`[OpenFoodFacts] search HTTP ${response.status} pour "${query}"`)
+      }
+      return { ...EMPTY_RESULT }
+    }
+
+    const data = await response.json()
+    const product = Array.isArray(data?.products) ? data.products[0] : null
+
+    if (!product) return { ...EMPTY_RESULT }
+
+    return normalizeProduct(product)
+  } catch (error) {
+    if (import.meta.env.DEV) {
+      console.warn('[OpenFoodFacts] search erreur :', error?.message || error)
     }
     return { ...EMPTY_RESULT }
   } finally {

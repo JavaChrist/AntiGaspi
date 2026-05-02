@@ -13,6 +13,7 @@ import {
   HelpCircle,
   Sparkles,
   Gift,
+  Image as ImageIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import Button from '../components/ui/Button.jsx'
@@ -21,7 +22,9 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useUserSettings } from '../hooks/useUserSettings.js'
 import { usePushNotifications } from '../hooks/usePushNotifications.js'
+import { useFridge } from '../hooks/useFridge.js'
 import { supabase } from '../lib/supabase.js'
+import { searchProductByName } from '../lib/openfoodfacts.js'
 import { restartOnboarding } from '../components/onboarding/OnboardingTour.jsx'
 import { trackEvent, Events } from '../lib/analytics.js'
 
@@ -99,10 +102,13 @@ export default function Settings() {
     enable: enablePush,
     disable: disablePush,
   } = usePushNotifications()
+  const { products, updateProduct } = useFridge()
 
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [enriching, setEnriching] = useState(false)
+  const [enrichProgress, setEnrichProgress] = useState({ done: 0, total: 0 })
 
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -217,6 +223,60 @@ export default function Settings() {
     }
 
     return response
+  }
+
+  // -------------- Enrichissement photos OFF --------------
+  // Pour les produits sans image_url (ex: ajoutés via OCR ticket avant
+  // le branchement OFF, ou dont la recherche initiale n'a rien trouvé).
+  // Concurrence limitée à 4 pour rester poli avec OpenFoodFacts.
+  const handleEnrichPhotos = async () => {
+    const missing = (products || []).filter((p) => !p.image_url && p.name)
+    if (missing.length === 0) {
+      toast.info('Tous tes produits ont déjà une photo.')
+      return
+    }
+
+    setEnriching(true)
+    setEnrichProgress({ done: 0, total: missing.length })
+
+    let updated = 0
+    let notFound = 0
+    let cursor = 0
+    const concurrency = 4
+
+    const worker = async () => {
+      while (cursor < missing.length) {
+        const idx = cursor++
+        const product = missing[idx]
+        try {
+          const result = await searchProductByName(product.name)
+          if (result.found && result.image) {
+            await updateProduct(product.id, { image_url: result.image })
+            updated += 1
+          } else {
+            notFound += 1
+          }
+        } catch {
+          notFound += 1
+        } finally {
+          setEnrichProgress((prev) => ({ ...prev, done: prev.done + 1 }))
+        }
+      }
+    }
+
+    await Promise.all(Array.from({ length: concurrency }, () => worker()))
+
+    setEnriching(false)
+    setEnrichProgress({ done: 0, total: 0 })
+
+    if (updated > 0) {
+      toast.success(
+        `${updated} photo${updated > 1 ? 's' : ''} récupérée${updated > 1 ? 's' : ''}` +
+          (notFound > 0 ? ` (${notFound} introuvable${notFound > 1 ? 's' : ''})` : '')
+      )
+    } else {
+      toast.warning('Aucune photo trouvée pour tes produits sur OpenFoodFacts.')
+    }
   }
 
   // -------------- Export RGPD --------------
@@ -416,6 +476,34 @@ export default function Settings() {
             </Button>
           </Link>
         </SectionCard>
+
+        {/* Outils du frigo */}
+        {(() => {
+          const missingCount = (products || []).filter((p) => !p.image_url && p.name).length
+          return (
+            <SectionCard
+              icon={ImageIcon}
+              title="Photos des produits"
+              description={
+                missingCount === 0
+                  ? 'Tous tes produits ont une photo.'
+                  : `${missingCount} produit${missingCount > 1 ? 's' : ''} sans photo. Récupère-les depuis OpenFoodFacts en un clic.`
+              }
+            >
+              <Button
+                variant="secondary"
+                icon={ImageIcon}
+                loading={enriching}
+                disabled={missingCount === 0 || enriching}
+                onClick={handleEnrichPhotos}
+              >
+                {enriching
+                  ? `Recherche en cours… (${enrichProgress.done}/${enrichProgress.total})`
+                  : 'Récupérer les photos manquantes'}
+              </Button>
+            </SectionCard>
+          )
+        })()}
 
         {/* Aide */}
         <SectionCard

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Trash2, Minus, Plus, ShoppingBag, Crown } from 'lucide-react'
+import { Check, Trash2, Minus, Plus, ShoppingBag, Crown, Package } from 'lucide-react'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import { cn } from '../../lib/utils.js'
+import { searchProductByName } from '../../lib/openfoodfacts.js'
 
 /**
  * Modale de validation des produits parsés depuis un ticket de caisse.
@@ -66,7 +67,43 @@ function buildInitialRows(items) {
     price_eur: item.price_eur,
     category: item.category || 'autres',
     expiry_date: suggestExpiryDate(item.category || 'autres'),
+    image_url: null,
+    image_loading: true,
   }))
+}
+
+/**
+ * Enrichit la liste de rows avec les photos OpenFoodFacts.
+ * Concurrence limitée à 4 pour rester poli avec OFF (~10 req/min/IP).
+ *
+ * @param {Array} rows
+ * @param {(updater: (prev: Array) => Array) => void} setRows
+ * @param {AbortSignal} signal
+ */
+async function enrichRowsWithPhotos(rows, setRows, signal) {
+  const concurrency = 4
+  let cursor = 0
+
+  async function worker() {
+    while (cursor < rows.length) {
+      const idx = cursor++
+      const row = rows[idx]
+      if (signal.aborted) return
+      try {
+        const result = await searchProductByName(row.name, { signal })
+        if (signal.aborted) return
+        setRows((prev) =>
+          prev.map((r) =>
+            r.key === row.key ? { ...r, image_url: result.image, image_loading: false } : r
+          )
+        )
+      } catch {
+        setRows((prev) => prev.map((r) => (r.key === row.key ? { ...r, image_loading: false } : r)))
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, () => worker()))
 }
 
 export default function ReceiptValidationModal({
@@ -79,9 +116,13 @@ export default function ReceiptValidationModal({
   const [rows, setRows] = useState([])
 
   useEffect(() => {
-    if (result?.items) {
-      setRows(buildInitialRows(result.items))
-    }
+    if (!result?.items) return
+    const initial = buildInitialRows(result.items)
+    setRows(initial)
+
+    const controller = new AbortController()
+    enrichRowsWithPhotos(initial, setRows, controller.signal)
+    return () => controller.abort()
   }, [result])
 
   const selectedCount = useMemo(() => rows.filter((r) => r.selected).length, [rows])
@@ -111,6 +152,7 @@ export default function ReceiptValidationModal({
         category: r.category,
         price_eur: r.price_eur ?? null,
         expiry_date: r.expiry_date || null,
+        image_url: r.image_url ?? null,
       }))
     if (items.length === 0) return
     await onImport(items)
@@ -194,6 +236,37 @@ export default function ReceiptValidationModal({
                 >
                   {row.selected && <Check size={14} aria-hidden="true" />}
                 </button>
+
+                {/* Thumbnail OFF (chargée en arrière-plan, fallback icône) */}
+                <div
+                  className={cn(
+                    'shrink-0 w-12 h-12 rounded-lg overflow-hidden flex items-center justify-center',
+                    row.image_url
+                      ? 'bg-white dark:bg-white/10'
+                      : 'bg-emerald-100 dark:bg-emerald-500/10',
+                    row.image_loading && 'animate-pulse'
+                  )}
+                  aria-hidden="true"
+                >
+                  {row.image_url ? (
+                    <img
+                      src={row.image_url}
+                      alt=""
+                      loading="lazy"
+                      className="w-full h-full object-contain"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none'
+                      }}
+                    />
+                  ) : (
+                    <Package
+                      size={20}
+                      className={
+                        row.image_loading ? 'text-gray-300 dark:text-gray-600' : 'text-brand-500'
+                      }
+                    />
+                  )}
+                </div>
 
                 <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-12 gap-2">
                   {/* Nom */}
