@@ -33,10 +33,12 @@ describe('searchProductByName', () => {
     await searchProductByName('Pain complet 500G')
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
-    const url = fetchSpy.mock.calls[0][0]
+    const [url, opts] = fetchSpy.mock.calls[0]
     expect(url).toContain('search.openfoodfacts.org')
-    expect(url).toContain('q=Pain+complet')
-    expect(url).not.toContain('500G')
+    expect(opts.method).toBe('POST')
+    const body = JSON.parse(opts.body)
+    expect(body.q).toBe('Pain complet')
+    expect(body.q).not.toContain('500G')
   })
 
   it('retourne le premier hit normalisé avec son image (format Search-a-licious)', async () => {

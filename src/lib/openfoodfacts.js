@@ -283,22 +283,22 @@ export async function searchProductByName(name, options = {}) {
   }
 
   try {
-    // Search-a-licious : on demande 5 résultats pour pouvoir tomber
-    // sur le 1ᵉʳ qui a effectivement une image (certains produits
-    // populaires n'ont pas de photo téléchargée).
-    const params = new URLSearchParams({
-      q: query,
-      page_size: '5',
-      fields: SEARCH_FIELDS,
-    })
-    const url = `${OFF_SEARCH_URL}?${params.toString()}`
-
-    const response = await fetch(url, {
-      method: 'GET',
+    // Search-a-licious n'autorise que POST en cross-origin (CORS).
+    // On demande 5 résultats pour pouvoir tomber sur le 1ᵉʳ qui a
+    // effectivement une image (certains produits populaires n'ont
+    // pas de photo téléchargée).
+    const response = await fetch(OFF_SEARCH_URL, {
+      method: 'POST',
       headers: {
         Accept: 'application/json',
+        'Content-Type': 'application/json',
         'User-Agent': USER_AGENT,
       },
+      body: JSON.stringify({
+        q: query,
+        page_size: 5,
+        fields: SEARCH_FIELDS.split(','),
+      }),
       signal: controller.signal,
     })
 
