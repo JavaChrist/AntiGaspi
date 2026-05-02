@@ -168,6 +168,11 @@ const STOP_WORDS = new Set([
 function normalizeText(s: string): string {
   return s
     .toLowerCase()
+    // Ligatures et caractères spéciaux français (avant NFD qui ne les
+    // gère pas : œ et æ sont des graphèmes uniques, pas des accents)
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '') // retire les accents
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -186,9 +191,13 @@ function significantWords(s: string): string[] {
  * Retourne 0 si la pertinence est trop faible (rejet).
  *
  * Règles :
- *  - 70 %+ des mots significatifs de la query doivent apparaître dans
- *    le nom du produit (product_name + product_name_fr) → sinon 0
- *  - Bonus +1 par catégorie OFF qui matche le hint Mistral
+ *  - Seuil dynamique selon le nombre de mots de la query :
+ *      1 mot   → ce mot DOIT être présent
+ *      2 mots  → au moins 1 doit matcher (et le plus long surtout)
+ *      3+ mots → au moins 50 % doivent matcher
+ *  - Le mot le plus long de la query est obligatoire (évite que
+ *    "fromage blanc" matche "boîte de thon" via un mot court)
+ *  - Bonus +2 si la catégorie OFF matche le hint Mistral
  *  - Bonus +0.5 si une image est présente
  */
 function scoreHit(query: string, category: string | undefined, hit: any): number {
@@ -203,8 +212,14 @@ function scoreHit(query: string, category: string | undefined, hit: any): number
   const matched = queryWords.filter((w) => productName.includes(w))
   const matchRatio = matched.length / queryWords.length
 
-  // Seuil dur : sans 70 % de matching, c'est un faux match → rejet
-  if (matchRatio < 0.7) return 0
+  // Le mot le plus long doit toujours matcher (sinon c'est un faux
+  // positif via un mot court genre "lait" qui matche tout).
+  const longest = queryWords.reduce((a, b) => (b.length > a.length ? b : a))
+  if (!productName.includes(longest)) return 0
+
+  // Seuil de match adapté au nombre de mots
+  const requiredRatio = queryWords.length === 1 ? 1 : queryWords.length === 2 ? 0.5 : 0.5
+  if (matchRatio < requiredRatio) return 0
 
   let score = matchRatio * 10
 
@@ -215,7 +230,7 @@ function scoreHit(query: string, category: string | undefined, hit: any): number
     const cats = String(hit?.categories || '').toLowerCase()
     const hints = CATEGORY_HINTS[category]
     const hasMatch = hints.some(
-      (h) => tagsLower.some((t) => t.includes(h)) || cats.includes(h),
+      (h) => tagsLower.some((t: string) => t.includes(h)) || cats.includes(h),
     )
     if (hasMatch) score += 2
   }
