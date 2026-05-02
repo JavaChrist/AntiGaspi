@@ -56,25 +56,10 @@ const REQUEST_TIMEOUT_MS = 6000
 const RequestSchema = z.object({
   query: z.string().min(2).max(120),
   page_size: z.number().int().min(1).max(20).optional().default(8),
-  // Catégorie Mistral (fruits, legumes, viandes, poissons, laitages,
-  // boulangerie, epicerie, surgeles, boissons, autres) — sert de
-  // bonus de score, pas de filtre dur (Mistral se trompe parfois).
+  // Catégorie Mistral conservée pour rétro-compat client mais ignorée
+  // côté scoring : Search-a-licious trie déjà bien par pertinence.
   category: z.string().max(40).optional(),
 })
-
-// Mapping catégorie Mistral → tags OFF (categories_tags). Si un hit
-// contient un de ces tags, on lui accorde un bonus.
-const CATEGORY_HINTS: Record<string, string[]> = {
-  fruits: ['en:fruits', 'fruits'],
-  legumes: ['en:vegetables', 'vegetables', 'légumes', 'legumes'],
-  viandes: ['en:meats', 'meats', 'viandes'],
-  poissons: ['en:fishes', 'en:seafood', 'poissons', 'fish'],
-  laitages: ['en:dairies', 'dairies', 'laitages', 'fromages', 'yaourt'],
-  boulangerie: ['en:breads', 'breads', 'pains', 'boulangerie'],
-  epicerie: ['en:groceries', 'épicerie'],
-  surgeles: ['en:frozen-foods', 'frozen', 'surgelés'],
-  boissons: ['en:beverages', 'beverages', 'boissons'],
-}
 
 // ============================================================
 // Helpers
@@ -187,60 +172,41 @@ function significantWords(s: string): string[] {
 }
 
 /**
- * Calcule un score de pertinence d'un hit OFF par rapport à la query.
- * Retourne 0 si la pertinence est trop faible (rejet).
+ * Vérifie si un hit OFF est "compatible" avec la requête.
+ * Règle unique et simple :
+ *   → le mot le plus long de la requête (>= 4 lettres) doit apparaître
+ *     dans le nom du produit (product_name + product_name_fr +
+ *     generic_name_fr).
  *
- * Règles :
- *  - Seuil dynamique selon le nombre de mots de la query :
- *      1 mot   → ce mot DOIT être présent
- *      2 mots  → au moins 1 doit matcher (et le plus long surtout)
- *      3+ mots → au moins 50 % doivent matcher
- *  - Le mot le plus long de la query est obligatoire (évite que
- *    "fromage blanc" matche "boîte de thon" via un mot court)
- *  - Bonus +2 si la catégorie OFF matche le hint Mistral
- *  - Bonus +0.5 si une image est présente
+ * Pourquoi cette règle ?
+ *   - Search-a-licious renvoie déjà les hits par pertinence décroissante,
+ *     on n'a pas besoin de re-scorer finement.
+ *   - Le check du "mot le plus long" suffit à filtrer les pires faux
+ *     positifs (ex: "fromage blanc" ne matchera jamais "boîte de thon"
+ *     car ni "fromage" ni "blanc" ne sont dans le nom).
+ *   - Pour les requêtes mono-mot court (genre "lait", "thé"), on est
+ *     plus permissif sur la longueur — c'est pas idéal mais Search-a-
+ *     licious filtre déjà bien.
+ *
+ * Retourne true si on peut prendre ce hit.
  */
-function scoreHit(query: string, category: string | undefined, hit: any): number {
+function isHitRelevant(query: string, hit: any): boolean {
   const queryWords = significantWords(query)
-  if (queryWords.length === 0) return 0
+  if (queryWords.length === 0) return true // pas de query exploitable, on laisse passer
 
   const productName = normalizeText(
     `${hit?.product_name_fr || ''} ${hit?.product_name || ''} ${hit?.generic_name_fr || ''}`,
   )
-  if (!productName) return 0
+  if (!productName) return false
 
-  const matched = queryWords.filter((w) => productName.includes(w))
-  const matchRatio = matched.length / queryWords.length
+  // Mot le plus long de la query (au moins 4 caractères, pour éviter
+  // que des mots de 3 lettres style "thé" rejettent tout)
+  const longCandidates = queryWords.filter((w) => w.length >= 4)
+  const longest = longCandidates.length > 0
+    ? longCandidates.reduce((a, b) => (b.length > a.length ? b : a))
+    : queryWords[0] // fallback : mot le plus court si aucun >= 4
 
-  // Le mot le plus long doit toujours matcher (sinon c'est un faux
-  // positif via un mot court genre "lait" qui matche tout).
-  const longest = queryWords.reduce((a, b) => (b.length > a.length ? b : a))
-  if (!productName.includes(longest)) return 0
-
-  // Seuil de match adapté au nombre de mots
-  const requiredRatio = queryWords.length === 1 ? 1 : queryWords.length === 2 ? 0.5 : 0.5
-  if (matchRatio < requiredRatio) return 0
-
-  let score = matchRatio * 10
-
-  // Bonus catégorie
-  if (category && CATEGORY_HINTS[category]) {
-    const tags = Array.isArray(hit?.categories_tags) ? hit.categories_tags : []
-    const tagsLower = tags.map((t: string) => String(t).toLowerCase())
-    const cats = String(hit?.categories || '').toLowerCase()
-    const hints = CATEGORY_HINTS[category]
-    const hasMatch = hints.some(
-      (h) => tagsLower.some((t: string) => t.includes(h)) || cats.includes(h),
-    )
-    if (hasMatch) score += 2
-  }
-
-  // Bonus image présente
-  if (hit?.image_front_url || hit?.image_front_small_url || hit?.image_url) {
-    score += 0.5
-  }
-
-  return score
+  return productName.includes(longest)
 }
 
 // ============================================================
@@ -301,30 +267,46 @@ serve(async (req: Request) => {
     const data = await offResponse.json()
     const hits = Array.isArray(data?.hits) ? data.hits : []
     if (hits.length === 0) {
+      console.log(`[search-product v3] "${body.query}" → 0 hit OFF`)
       return jsonResponse(200, NOT_FOUND)
     }
 
-    // Score chaque hit, garde le meilleur (≥ seuil de pertinence)
-    let bestHit: any = null
-    let bestScore = 0
-    for (const hit of hits) {
-      const s = scoreHit(body.query, body.category, hit)
-      if (s > bestScore) {
-        bestScore = s
-        bestHit = hit
+    // Search-a-licious renvoie déjà les hits triés par pertinence.
+    // On prend le premier qui passe le filtre simple (mot le plus long
+    // de la query présent dans le nom). On préfère un hit avec image
+    // si possible, mais on accepte aussi sans image si rien d'autre.
+    let chosen: any = null
+    let chosenIndex = -1
+    for (let i = 0; i < hits.length; i++) {
+      const hit = hits[i]
+      if (!isHitRelevant(body.query, hit)) continue
+      const hasImage = !!(
+        hit?.image_front_url || hit?.image_front_small_url || hit?.image_url
+      )
+      if (!chosen) {
+        chosen = hit
+        chosenIndex = i
+      }
+      if (hasImage) {
+        chosen = hit
+        chosenIndex = i
+        break
       }
     }
 
-    if (!bestHit) {
-      // Aucun hit suffisamment pertinent → mieux vaut pas de photo
-      // qu'une mauvaise photo (fromage blanc → boîte de thon).
+    if (!chosen) {
+      const sample = hits.slice(0, 3).map((h: any) => h?.product_name || h?.product_name_fr || '?')
       console.log(
-        `[search-product] no relevant match for "${body.query}" (${hits.length} hits scored 0)`,
+        `[search-product v3] "${body.query}" → ${hits.length} hits mais aucun pertinent. Top 3: ${JSON.stringify(sample)}`,
       )
       return jsonResponse(200, NOT_FOUND)
     }
 
-    return jsonResponse(200, normalizeHit(bestHit))
+    const normalized = normalizeHit(chosen)
+    console.log(
+      `[search-product v3] "${body.query}" → match #${chosenIndex} "${normalized.name}" (image: ${normalized.image ? 'oui' : 'non'})`,
+    )
+    return jsonResponse(200, normalized)
   } catch (err) {
     console.warn('[search-product] erreur réseau :', err?.message || err)
     return jsonResponse(200, NOT_FOUND)
