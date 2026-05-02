@@ -359,6 +359,19 @@ export default function Settings() {
           description="Change ton mot de passe régulièrement."
         >
           <form onSubmit={handleChangePassword} className="space-y-4">
+            {/* Champ username caché : exigé par Chrome a11y et les
+                gestionnaires de mots de passe pour associer le nouveau
+                password au bon compte. Voir https://goo.gl/9p2vKq */}
+            <input
+              type="text"
+              name="username"
+              autoComplete="username"
+              value={user?.email || ''}
+              readOnly
+              hidden
+              aria-hidden="true"
+              tabIndex={-1}
+            />
             <PasswordInput
               label="Nouveau mot de passe"
               value={newPassword}
