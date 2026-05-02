@@ -209,29 +209,21 @@ export async function fetchProductByBarcode(barcode, options = {}) {
 }
 
 // ============================================================
-// Recherche par nom de produit (utile pour l'enrichissement
-// post-OCR : Pixtral nous donne juste le nom français lu sur le
-// ticket, on cherche la meilleure correspondance OFF pour
-// récupérer la photo + la marque réelles).
+// Recherche par nom de produit (enrichissement post-OCR : Pixtral
+// nous donne juste le nom français lu sur le ticket, on cherche
+// la meilleure correspondance OFF pour récupérer la photo + la
+// marque réelles).
 //
-// On utilise Search-a-licious (l'infra Elasticsearch d'OFF) plutôt
-// que l'ancien cgi/search.pl qui est régulièrement en panne et n'a
-// pas de tri par pertinence par défaut.
-// Doc : https://search.openfoodfacts.org/docs
+// IMPORTANT : on passe par une Edge Function Supabase
+// (`search-product`) plutôt que d'appeler OFF directement, parce
+// que Search-a-licious bloque les requêtes cross-origin
+// ("Disallowed CORS origin") et que l'API legacy cgi/search.pl
+// est régulièrement en panne. L'Edge Function s'exécute côté
+// serveur, contourne CORS, et nous donne un point de bascule
+// facile vers une autre API si besoin.
 // ============================================================
 
-const OFF_SEARCH_URL = 'https://search.openfoodfacts.org/search'
-
-const SEARCH_FIELDS = [
-  'product_name',
-  'product_name_fr',
-  'brands',
-  'image_front_url',
-  'image_front_small_url',
-  'image_url',
-  'categories',
-  'categories_tags',
-].join(',')
+import { supabase } from './supabase.js'
 
 /**
  * Nettoie un nom de produit pour la recherche OFF :
@@ -271,63 +263,29 @@ export async function searchProductByName(name, options = {}) {
   const query = sanitizeQuery(name)
   if (!query) return { ...EMPTY_RESULT }
 
-  const { signal: externalSignal, timeoutMs = DEFAULT_TIMEOUT_MS } = options
-
-  const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
-
-  const onExternalAbort = () => controller.abort()
-  if (externalSignal) {
-    if (externalSignal.aborted) controller.abort()
-    else externalSignal.addEventListener('abort', onExternalAbort, { once: true })
-  }
+  const { signal: externalSignal } = options
 
   try {
-    // Search-a-licious n'autorise que POST en cross-origin (CORS).
-    // On demande 5 résultats pour pouvoir tomber sur le 1ᵉʳ qui a
-    // effectivement une image (certains produits populaires n'ont
-    // pas de photo téléchargée).
-    const response = await fetch(OFF_SEARCH_URL, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'User-Agent': USER_AGENT,
-      },
-      body: JSON.stringify({
-        q: query,
-        page_size: 5,
-        fields: SEARCH_FIELDS.split(','),
-      }),
-      signal: controller.signal,
+    const { data, error } = await supabase.functions.invoke('search-product', {
+      body: { query, page_size: 5 },
+      signal: externalSignal,
     })
 
-    if (!response.ok) {
+    if (error) {
       if (import.meta.env.DEV) {
-        console.warn(`[OpenFoodFacts] search HTTP ${response.status} pour "${query}"`)
+        console.warn('[search-product] error :', error.message || error)
       }
       return { ...EMPTY_RESULT }
     }
 
-    const data = await response.json()
-    const hits = Array.isArray(data?.hits) ? data.hits : []
-    if (hits.length === 0) return { ...EMPTY_RESULT }
-
-    // Préférer la 1ʳᵉ correspondance qui a une image, sinon la 1ʳᵉ tout court
-    const withImage = hits.find(
-      (h) => h?.image_front_url || h?.image_front_small_url || h?.image_url
-    )
-    return normalizeProduct(withImage ?? hits[0])
+    // L'Edge Function renvoie déjà l'objet normalisé { name, brand, image, category, found }
+    if (!data || data.found !== true) return { ...EMPTY_RESULT }
+    return data
   } catch (error) {
     if (import.meta.env.DEV) {
-      console.warn('[OpenFoodFacts] search erreur :', error?.message || error)
+      console.warn('[search-product] exception :', error?.message || error)
     }
     return { ...EMPTY_RESULT }
-  } finally {
-    clearTimeout(timeoutId)
-    if (externalSignal) {
-      externalSignal.removeEventListener('abort', onExternalAbort)
-    }
   }
 }
 
