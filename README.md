@@ -149,7 +149,7 @@ Les domaines `*.sentry.io`, `*.ingest.sentry.io`, `*.ingest.de.sentry.io` et `*.
 
 ## 🔔 Notifications push Web (PWA)
 
-Les utilisateurs peuvent recevoir une notification push directement sur leur téléphone (PWA installée) ou navigateur quand un produit arrive à péremption. C'est en opt-in dans `Settings → Notifications push` (désactivé par défaut, RGPD-friendly).
+Les utilisateurs peuvent recevoir une notification push directement sur leur téléphone (PWA installée) ou leur navigateur quand un produit arrive à péremption. C'est en opt-in dans `Settings → Notifications push` (désactivé par défaut, RGPD-friendly).
 
 ### Setup (10 min, à faire une fois)
 
@@ -177,7 +177,7 @@ Les utilisateurs peuvent recevoir une notification push directement sur leur té
 
 4. **Déployer l'Edge Function `send-push`** (slug `send-push`, *Verify JWT* OFF, contenu de `supabase/functions/send-push/standalone.ts`).
 
-5. **Re-déployer** Vercel pour que `VITE_VAPID_PUBLIC_KEY` soit injectée dans le bundle, ainsi que `check-expirations` (qui appelle `send-push` après l'email récapitulatif).
+5. **Redéployer** Vercel pour que `VITE_VAPID_PUBLIC_KEY` soit injectée dans le bundle, ainsi que `check-expirations` (qui appelle `send-push` après l'email récapitulatif).
 
 ### Comportement
 
@@ -356,4 +356,5 @@ src/
 ├── hooks/
 │   ├── useFridge.js
 │   ├── useTheme.js                                             (déjà fourni)
-│   └── useAuth.js                           
+│   └── useAuth.js
+```
